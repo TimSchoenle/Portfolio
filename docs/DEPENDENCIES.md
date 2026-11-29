@@ -64,21 +64,19 @@ The rest are left out:
   tokio, notify and tracing into every consumer for a reload this workspace cannot use.
   `crates/config/src/lib.rs` gives the two reasons.
 - `schema` and `schema-cli` are turned on together by `portfolio-config`'s off-by-default
-  `config-schema` feature, so the generator's argument parser never reaches a shipped binary.
-  `schema` alone still reaches the server through `terrace-legal`, whose `LegalConfig` derives
-  `Describe` unconditionally, and Cargo unifies the feature.
+  `config-schema` feature, so neither the schema nor the generator's argument parser reaches a
+  shipped binary.
 - `testing` is a dev-dependency of `crates/config`, whose tests are the only ones that use it.
 
 ## terrace-legal
 
 The legal documents are configuration, under `legal.*`, not compiled-in copy. The four crates come
 from one repository at one tag, pinned for the same reason as `terrace-config`, and at a tag that
-resolves to the same `terrace-config`, so the workspace links one loader.
+resolves to the same `terrace-describe`, the crate both take the `Describe` trait from.
 
 - `terrace-legal` is the configuration type, its validation into a catalog and the serving handle.
-  It takes `terrace-config/schema` unconditionally, so the server links the schema half of the
-  loader. That is the price of the configuration reference covering `legal.*` like every other
-  block.
+  It implements `terrace-describe` unconditionally, so the server links that small crate. That is
+  the price of the configuration reference covering `legal.*` like every other block.
 - `terrace-legal-axum` answers the public JSON routes with `ETag` and `304`. Its `router` feature is
   the ready-made pair of handlers, because the site publishes no OpenAPI document.
 - `terrace-legal-model` and `terrace-legal-dioxus` build for `wasm32`: the wire types, and the
