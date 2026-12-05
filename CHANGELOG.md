@@ -1,5 +1,19 @@
 # Changelog
 
+## [3.3.0](https://github.com/TimSchoenle/Portfolio/compare/v3.2.5...v3.3.0) (2026-12-05)
+
+
+### Features
+
+* prune unnecessary cargo-deny skip entries automatically ([#1428](https://github.com/TimSchoenle/Portfolio/issues/1428)) ([3c8a7e6](https://github.com/TimSchoenle/Portfolio/commit/3c8a7e67e78d1d26cf4aaa5dd175dec31641a121))
+
+
+### Dependencies
+
+* **deps:** update rust crate http to v1.6.0 ([#1430](https://github.com/TimSchoenle/Portfolio/issues/1430)) ([d6ebe5a](https://github.com/TimSchoenle/Portfolio/commit/d6ebe5aa479c69e87aeb7c92db1c68ee3409abd8))
+* **deps:** update rust crate jsonschema to 0.64 ([#1426](https://github.com/TimSchoenle/Portfolio/issues/1426)) ([0df2192](https://github.com/TimSchoenle/Portfolio/commit/0df219261008dce91d75ddd50c40876b5e6b7e7b))
+* **deps:** update rust crate sha2 to v0.11.3 ([#1425](https://github.com/TimSchoenle/Portfolio/issues/1425)) ([e5e025a](https://github.com/TimSchoenle/Portfolio/commit/e5e025ad0ffaf94d446fcf9f6a428acccc360040))
+
 ## [3.2.5](https://github.com/TimSchoenle/Portfolio/compare/v3.2.4...v3.2.5) (2026-11-30)
 
 
