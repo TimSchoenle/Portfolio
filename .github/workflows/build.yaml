@@ -549,6 +549,29 @@ jobs:
           sarif-category: trivy-${{ matrix.arch }}
           comment: summary
 
+  # The `main` ruleset requires each `Docker Build and Test (<platform>)` context. A job skipped by
+  # its `if` never expands its matrix, so those contexts would never report on a release-please
+  # pull request and it could not merge. This stand-in reports them, under the same name and
+  # matrix, only when `docker-build-test` skips for that reason.
+  docker-build-test-release-pr:
+    name: Docker Build and Test (${{ matrix.platform }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: release-pr
+    if: needs.release-pr.outputs.skip == 'true'
+    strategy:
+      matrix:
+        platform: [linux/amd64, linux/arm64]
+    permissions: {}
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Skipped on a release-please pull request
+        run: echo "The Docker suite already ran on the commits being released."
+
   # One comment for every architecture, rewritten in place on each push, built from the fragments
   # the `docker-build-test` legs uploaded. A job of its own because no leg can see the others'
   # results, and `always()` so a leg that failed costs the table its own row, not everyone's.
