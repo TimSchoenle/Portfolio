@@ -19,13 +19,47 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Release-please pull requests (a `release-please--` branch of this repository, opened by the
-  # release App, user id 248313786) only bump the version and write the changelog, and every
-  # suite below already ran on the commits being released, so those jobs skip on them. A
-  # skipped job satisfies a required check, so the pull request stays mergeable.
+  # Release-please pull requests only bump the version and write the changelog, and every suite
+  # below already ran on the commits being released, so the suites skip on them. `release-pr`
+  # decides that once; the gated jobs read its `skip` output. A skipped job satisfies a required
+  # check, so the pull request stays mergeable.
   # `check`, `contract` and `readme` still run: the first compiles the workspace at the new
   # version, the others check the contract and README that record it. With Dependency Review they
   # guard the version bump.
+  release-pr:
+    name: Release PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      skip: ${{ steps.detect.outputs.skip }}
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+      - name: Detect a release-please pull request
+        id: detect
+        env:
+          # automatic-release-manager[bot], the GitHub App that opens the release-please pull
+          # requests. Its user id, not its login: an id cannot be taken over by renaming.
+          RELEASE_BOT_USER_ID: "248313786"
+          AUTHOR_ID: ${{ github.event.pull_request.user.id }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        # A `release-please--` branch of this repository (a fork cannot claim the name), opened
+        # by the release App. Anything else, including every push, runs the full suite.
+        run: |
+          skip=false
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] \
+            && [[ "$HEAD_REF" == release-please--* ]] \
+            && [ "$HEAD_REPO" = "$GITHUB_REPOSITORY" ] \
+            && [ "$AUTHOR_ID" = "$RELEASE_BOT_USER_ID" ]; then
+            skip=true
+            echo "::notice::release-please pull request: suites skipped"
+          fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+
   check:
     name: Check
     runs-on: ubuntu-latest
@@ -175,10 +209,8 @@ jobs:
   # placeholder alone and every crate this repository actually ships would go unchecked.
   doc:
     name: Docs
-    if: >-
-      ${{ !(startsWith(github.head_ref, 'release-please--')
-      && github.event.pull_request.head.repo.full_name == github.repository
-      && github.event.pull_request.user.id == 248313786) }}
+    needs: release-pr
+    if: needs.release-pr.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -216,6 +248,7 @@ jobs:
   # `.github/codecov.yml` decides what the Codecov statuses check.
   coverage:
     name: Coverage
+    needs: release-pr
     runs-on: ubuntu-latest
     # Each pull request in a stack runs this workflow, so one push near the bottom of a stack
     # re-runs it once per pull request above. This job is expensive, so it runs only where its
@@ -229,9 +262,7 @@ jobs:
       (github.event.pull_request.stack == null
       || github.event.pull_request.stack.base.ref == github.event.pull_request.base.ref
       || github.event.pull_request.stack.position == github.event.pull_request.stack.size)
-      && !(startsWith(github.head_ref, 'release-please--')
-      && github.event.pull_request.head.repo.full_name == github.repository
-      && github.event.pull_request.user.id == 248313786)
+      && needs.release-pr.outputs.skip != 'true'
     timeout-minutes: 30
     permissions:
       contents: read # Required to checkout the code
@@ -250,10 +281,8 @@ jobs:
 
   test:
     name: Test
-    if: >-
-      ${{ !(startsWith(github.head_ref, 'release-please--')
-      && github.event.pull_request.head.repo.full_name == github.repository
-      && github.event.pull_request.user.id == 248313786) }}
+    needs: release-pr
+    if: needs.release-pr.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -269,10 +298,8 @@ jobs:
 
   clippy:
     name: Clippy
-    if: >-
-      ${{ !(startsWith(github.head_ref, 'release-please--')
-      && github.event.pull_request.head.repo.full_name == github.repository
-      && github.event.pull_request.user.id == 248313786) }}
+    needs: release-pr
+    if: needs.release-pr.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -295,10 +322,8 @@ jobs:
   # language detection, `dioxus::launch`. Each platform is linted here the way it is built.
   clippy-platforms:
     name: Clippy (web platforms)
-    if: >-
-      ${{ !(startsWith(github.head_ref, 'release-please--')
-      && github.event.pull_request.head.repo.full_name == github.repository
-      && github.event.pull_request.user.id == 248313786) }}
+    needs: release-pr
+    if: needs.release-pr.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -330,15 +355,13 @@ jobs:
     name: Docker Build and Test (${{ matrix.platform }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    needs: check
+    needs: [release-pr, check]
     # Stack tier: same condition and reason as `coverage`.
     if: >-
       (github.event.pull_request.stack == null
       || github.event.pull_request.stack.base.ref == github.event.pull_request.base.ref
       || github.event.pull_request.stack.position == github.event.pull_request.stack.size)
-      && !(startsWith(github.head_ref, 'release-please--')
-      && github.event.pull_request.head.repo.full_name == github.repository
-      && github.event.pull_request.user.id == 248313786)
+      && needs.release-pr.outputs.skip != 'true'
     strategy:
       # Report every architecture's failures in one run rather than canceling
       # the sibling leg on the first error.
@@ -533,16 +556,14 @@ jobs:
     name: Image Size Report
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: docker-build-test
+    needs: [release-pr, docker-build-test]
     # Stack tier: same condition and reason as `coverage`.
     if: >-
       (always() && github.event_name == 'pull_request'
       && (github.event.pull_request.stack == null
       || github.event.pull_request.stack.base.ref == github.event.pull_request.base.ref
       || github.event.pull_request.stack.position == github.event.pull_request.stack.size))
-      && !(startsWith(github.head_ref, 'release-please--')
-      && github.event.pull_request.head.repo.full_name == github.repository
-      && github.event.pull_request.user.id == 248313786)
+      && needs.release-pr.outputs.skip != 'true'
     permissions:
       contents: read # Required by docker/image-check-summary
       pull-requests: write # Required to comment on PRs with image size
