@@ -36,7 +36,8 @@
     "paletteTitle": "Command palette (Ctrl+K / ⌘K)",
     "sectionNav": "Section navigation",
     "intro": "Intro",
-    "skipToContent": "Skip to content"
+    "skipToContent": "Skip to content",
+    "shortcutCtrl": "Ctrl K"
   },
   "hero": {
     "statusLabel": "STATUS",

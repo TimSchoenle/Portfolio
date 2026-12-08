@@ -476,11 +476,14 @@ a, button, summary { touch-action: manipulation; -webkit-tap-highlight-color: tr
   transition: grid-template-rows 0.4s cubic-bezier(.2,.8,.2,1);
 }
 .experience-body.open { grid-template-rows: 1fr; }
-.experience-body-inner { min-height: 0; padding: 0 0 24px; display: grid; grid-template-columns: 120px 1fr 160px; gap: 20px; }
-.exp-bullets { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; grid-column: 2; }
+/* No padding on the row's item: padding is part of its minimum height, so it would hold the 0fr
+   row open and show the first line of a collapsed entry. The 24px below an entry is its
+   children's bottom margin instead. */
+.experience-body-inner { min-height: 0; display: grid; grid-template-columns: 120px 1fr 160px; gap: 20px; }
+.exp-bullets { margin: 0 0 24px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; grid-column: 2; }
 .exp-bullets li { font-size: 15px; color: var(--fg); line-height: 1.55; padding-left: 24px; position: relative; }
 .bullet-arrow { position: absolute; left: 0; color: var(--accent); font-family: "JetBrains Mono", monospace; }
-.exp-tech { display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; }
+.exp-tech { display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; margin-bottom: 24px; }
 
 /* Small viewports: collapse to a single column so the tech/topic tags stack
    *below* the bullet description (full width) instead of being squeezed beside
@@ -490,7 +493,7 @@ a, button, summary { touch-action: manipulation; -webkit-tap-highlight-color: tr
    Declared after the base rules so it wins on source order at equal specificity. */
 @media (max-width: 820px) {
   .experience-body-inner { grid-template-columns: 1fr; gap: 16px; }
-  .exp-bullets { grid-column: 1; }
+  .exp-bullets { grid-column: 1; margin-bottom: 0; }
   .exp-tech { grid-column: 1; }
   .experience-head { grid-template-columns: 100px 1fr auto; }
 }

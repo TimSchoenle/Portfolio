@@ -165,6 +165,9 @@ fn CopyEmailButton(idle: String, copied: String, failed: String) -> Element {
         Some(true) => copied,
         Some(false) => failed,
     };
+    // Counts clicks, so the timer of an earlier copy does not clear the outcome of a later one.
+    #[cfg(feature = "web")]
+    let attempts = use_hook(|| std::rc::Rc::new(std::cell::Cell::new(0u32)));
     rsx! {
         button {
             r#type: "button",
@@ -173,23 +176,38 @@ fn CopyEmailButton(idle: String, copied: String, failed: String) -> Element {
                 #[cfg(feature = "web")]
                 {
                     let mut outcome = outcome;
+                    let attempt = attempts.get().wrapping_add(1);
+                    attempts.set(attempt);
+                    let attempts = attempts.clone();
                     wasm_bindgen_futures::spawn_local(async move {
-                        let worked = match web_sys::window() {
-                            Some(win) => {
-                                let promise = win.navigator().clipboard().write_text(CONFIG.email);
-                                wasm_bindgen_futures::JsFuture::from(promise).await.is_ok()
-                            }
-                            None => false,
-                        };
-                        outcome.set(Some(worked));
+                        outcome.set(Some(copy_email().await));
                         gloo_timers::future::TimeoutFuture::new(COPY_FEEDBACK_MS).await;
-                        outcome.set(None);
+                        if attempts.get() == attempt {
+                            outcome.set(None);
+                        }
                     });
                 }
             },
             span { class: "mono", "aria-live": "polite", "{label}" }
         }
     }
+}
+
+/// Copies the email address to the clipboard and reports whether it worked.
+// `navigator.clipboard` is undefined outside a secure context and in browsers without the API,
+// where calling `writeText` on it would throw through this future instead of failing it.
+#[cfg(feature = "web")]
+async fn copy_email() -> bool {
+    let Some(win) = web_sys::window() else {
+        return false;
+    };
+    let clipboard = win.navigator().clipboard();
+    if clipboard.is_undefined() {
+        return false;
+    }
+    wasm_bindgen_futures::JsFuture::from(clipboard.write_text(CONFIG.email))
+        .await
+        .is_ok()
 }
 
 /// Renders the resume download link, with a button that shows the PDF's fingerprint when one was

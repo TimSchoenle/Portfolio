@@ -36,7 +36,8 @@
     "paletteTitle": "Befehlspalette (Strg+K / ⌘K)",
     "sectionNav": "Abschnittsnavigation",
     "intro": "Intro",
-    "skipToContent": "Zum Inhalt springen"
+    "skipToContent": "Zum Inhalt springen",
+    "shortcutCtrl": "Strg K"
   },
   "hero": {
     "statusLabel": "STATUS",

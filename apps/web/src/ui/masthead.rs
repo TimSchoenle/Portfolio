@@ -62,20 +62,26 @@ pub fn Masthead(on_open_palette: EventHandler<()>) -> Element {
     let on_home = matches!(use_route::<Route>(), Route::Home {});
 
     // The shortcut as this keyboard spells it. The server cannot know the platform, so it renders
-    // the Mac spelling and the client corrects it after hydration.
-    let shortcut = use_signal(|| "⌘K");
+    // the Mac spelling and the client corrects it after hydration. The other spelling is a
+    // translation: German keyboards label the key "Strg".
+    let apple = use_signal(|| true);
     #[cfg(feature = "web")]
     {
-        let mut shortcut = shortcut;
+        let mut apple = apple;
         use_effect(move || {
-            let apple = web_sys::window()
+            let on_apple = web_sys::window()
                 .and_then(|w| w.navigator().user_agent().ok())
                 .is_some_and(|agent| is_apple_platform(&agent));
-            if !apple {
-                shortcut.set("Ctrl K");
+            if !on_apple {
+                apple.set(false);
             }
         });
     }
+    let shortcut = if apple() {
+        "⌘K".to_owned()
+    } else {
+        t("nav.shortcutCtrl")
+    };
 
     let search_label = t("nav.search");
     let palette_title = t("nav.paletteTitle");
@@ -129,7 +135,6 @@ pub fn Masthead(on_open_palette: EventHandler<()>) -> Element {
                     class: "lang-toggle",
                     onclick: move |_| switch_language(&ctx, next_lang),
                     title: "{lang_aria}",
-                    span { class: "sr-only", "{lang_aria} " }
                     span { class: "mono",
                         for (i, language) in SITE_LANGUAGES.iter().enumerate() {
                             if i > 0 {
@@ -141,6 +146,7 @@ pub fn Masthead(on_open_palette: EventHandler<()>) -> Element {
                             }
                         }
                     }
+                    span { class: "sr-only", " {lang_aria}" }
                 }
             }
         }

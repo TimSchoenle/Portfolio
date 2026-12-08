@@ -110,8 +110,11 @@ pub fn Experience() -> Element {
                                         }
                                     }
                                     // Inert while collapsed, so the hidden bullets are neither read
-                                    // out nor reachable by Tab.
-                                    div { id: "{body_id}", class: "{body_cls}", inert: !is_open,
+                                    // out nor reachable by Tab. `None` rather than `false` when
+                                    // open: the client's interpreter does not treat `inert` as a
+                                    // boolean attribute and would set `inert="false"`, which is
+                                    // still inert.
+                                    div { id: "{body_id}", class: "{body_cls}", inert: (!is_open).then_some(true),
                                         div { class: "experience-body-inner",
                                             ul { class: "exp-bullets",
                                                 {(1..=bullet_count).map(|n| {
@@ -175,7 +178,12 @@ mod tests {
             let html = render("en", || rsx! { Experience {} });
             let entries = experiences_sorted().len();
             assert_eq!(html.matches(r#"class="experience-body open""#).count(), 1);
-            assert_eq!(html.matches("inert").count(), entries - 1, "{html}");
+            assert_eq!(html.matches(" inert").count(), entries - 1, "{html}");
+            let open_tag = html
+                .split('<')
+                .find(|tag| tag.contains(r#"class="experience-body open""#))
+                .expect("one entry is open");
+            assert!(!open_tag.contains("inert"), "{open_tag}");
             assert_eq!(html.matches("aria-controls=").count(), entries);
         }
     }
