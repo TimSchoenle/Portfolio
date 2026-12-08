@@ -184,6 +184,8 @@ mod tests {
     fn the_quality_parameter_name_is_case_insensitive() {
         assert_eq!(code(None, None, Some("de;Q=0, en")), "en");
         assert_eq!(code(None, None, Some("en;Q=0.1, de;Q=0.9")), "de");
+        // A parameter without `=` names no weight, so the range keeps the default of 1.
+        assert_eq!(code(None, None, Some("de;level, en;q=0.5")), "de");
     }
 
     #[test]
