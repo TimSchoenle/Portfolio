@@ -322,6 +322,11 @@ fn finish_page(
 ) -> axum::response::Response {
     policy.apply_to_document(&mut parts.headers, &page.scan);
     parts.headers.remove(header::CONTENT_LENGTH);
+    // The incremental renderer stamps an `Age` it computes from the cache file's timestamp, and
+    // for a permanently cached page that subtraction underflows into a value near `u64::MAX`.
+    // This server is the origin, so no `Age` belongs on its pages at all; a cache in front adds
+    // its own.
+    parts.headers.remove(header::AGE);
     if negotiated.persist
         && let Ok(cookie) = HeaderValue::try_from(lang_cookie(negotiated.language.code))
     {
@@ -457,6 +462,45 @@ mod tests {
             .route("/{*rest}", get(handler))
             .layer(middleware::from_fn_with_state(state, localize_page));
         (router, counter)
+    }
+
+    /// The value dioxus-server 0.7.10 sends for a page from its permanent cache.
+    #[tokio::test]
+    async fn a_page_never_carries_the_renderer_s_age_header() {
+        let renders = Arc::new(AtomicUsize::new(0));
+        let page = {
+            let renders = Arc::clone(&renders);
+            move || {
+                renders.fetch_add(1, Ordering::SeqCst);
+                async {
+                    axum::http::Response::builder()
+                        .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
+                        .header(header::AGE, "18446744073709219435")
+                        .body(Body::from("<!DOCTYPE html><html><body>page</body></html>"))
+                        .unwrap()
+                }
+            }
+        };
+        let router = Router::new()
+            .route("/", get(page))
+            .layer(middleware::from_fn_with_state(
+                page_state(true),
+                localize_page,
+            ));
+        for attempt in ["render", "memo hit"] {
+            let response = router
+                .clone()
+                .oneshot(page_request("/", None))
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::OK);
+            assert!(!response.headers().contains_key(header::AGE), "{attempt}");
+        }
+        assert_eq!(
+            renders.load(Ordering::SeqCst),
+            1,
+            "the second request is a memo hit"
+        );
     }
 
     #[test]

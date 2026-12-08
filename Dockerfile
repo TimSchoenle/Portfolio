@@ -108,9 +108,10 @@ RUN mkdir -p apps/web/generated \
          --manifest-path apps/web/Cargo.toml \
          --output-file apps/web/generated/licenses.json \
          apps/web/about.hbs
-# The resume PDFs, fingerprint, Open Graph card and app icons, which build.rs embeds. The
-# optional `resume_photo` secret is the German sheet's application photo, kept out of the
-# repository and the build context. The German PDF carries it into the image all the same:
+# The resume PDFs, fingerprint, Open Graph card, app icons and favicon.ico, which build.rs
+# embeds. The optional `resume_photo` secret is the German sheet's application photo, kept out
+# of the repository and the build context. The German PDF carries it into the image all the
+# same:
 #
 #     docker build --secret id=resume_photo,src="$HOME/photo.jpg" .
 RUN --mount=type=secret,id=resume_photo \
@@ -119,7 +120,7 @@ RUN --mount=type=secret,id=resume_photo \
     && mkdir -p apps/web/generated/resume \
     && cp /app/resume-out/resume/*.pdf apps/web/generated/resume/ \
     && cp /app/resume-out/resume-fingerprint.json apps/web/generated/ \
-    && cp /app/resume-out/*.png apps/web/generated/ \
+    && cp /app/resume-out/*.png /app/resume-out/favicon.ico apps/web/generated/ \
     && rm -rf /cargo-target /app/resume-out
 
 # ── the configuration contract ────────────────────────────────────────────────

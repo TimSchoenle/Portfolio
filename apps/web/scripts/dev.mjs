@@ -62,7 +62,7 @@ function tailwindArgs(...extra) {
 // older generator picks up what it did not produce yet.
 if (
   !existsSync(join(webRoot, "generated", "resume-fingerprint.json")) ||
-  !existsSync(join(webRoot, "generated", "icon-512.png"))
+  !existsSync(join(webRoot, "generated", "favicon.ico"))
 ) {
   run("cargo", ["run", "--profile", "tools", "-p", "portfolio-resume", "--", "apps/web/generated"], {
     cwd: repoRoot,
