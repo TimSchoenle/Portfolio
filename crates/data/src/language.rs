@@ -24,7 +24,8 @@ pub struct Language {
     pub translations: &'static str,
     /// The resume PDF's published file name, served under `/resume/`.
     ///
-    /// It may be non-ASCII; browsers percent-encode it.
+    /// ASCII only, so the URL reads the same wherever it is pasted and the saved file keeps its
+    /// name in every mail client and file system. A test enforces it.
     pub resume_file: &'static str,
     /// The translation key labelling the resume download.
     pub resume_label_key: &'static str,
@@ -39,14 +40,14 @@ pub const SITE_LANGUAGES: [Language; 2] = [
         code: "en",
         og_locale: "en_US",
         translations: I18N_EN,
-        resume_file: "Tim-Schönle-Resume.pdf",
+        resume_file: "Tim-Schoenle-Resume.pdf",
         resume_label_key: "contact.resumeEn",
     },
     Language {
         code: "de",
         og_locale: "de_DE",
         translations: I18N_DE,
-        resume_file: "Tim-Schönle-Lebenslauf.pdf",
+        resume_file: "Tim-Schoenle-Lebenslauf.pdf",
         resume_label_key: "contact.resumeDe",
     },
 ];
@@ -64,6 +65,16 @@ pub const LANGUAGES: [&str; SITE_LANGUAGES.len()] = {
     }
     codes
 };
+
+/// The resume file names published before the names became ASCII, as `(retired name, current
+/// name)`.
+///
+/// The server answers a retired name with a permanent redirect, so a link shared before the
+/// rename still downloads the resume.
+pub const RETIRED_RESUME_FILES: [(&str, &str); SITE_LANGUAGES.len()] = [
+    ("Tim-Schönle-Resume.pdf", "Tim-Schoenle-Resume.pdf"),
+    ("Tim-Schönle-Lebenslauf.pdf", "Tim-Schoenle-Lebenslauf.pdf"),
+];
 
 /// The resume PDF file name of each language, as `(code, file name)` pairs.
 pub const RESUME_FILES: [(&str, &str); SITE_LANGUAGES.len()] = {
@@ -160,10 +171,35 @@ pub fn next_language(code: &str) -> &'static Language {
 ///
 /// ```
 /// # use portfolio_data::resume_file;
-/// assert_eq!(resume_file("de"), "Tim-Schönle-Lebenslauf.pdf");
+/// assert_eq!(resume_file("de"), "Tim-Schoenle-Lebenslauf.pdf");
 /// assert_eq!(resume_file("fr"), resume_file("en"));
 /// ```
 #[must_use]
 pub fn resume_file(lang: &str) -> &'static str {
     language_or_default(lang).resume_file
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{RESUME_FILES, RETIRED_RESUME_FILES};
+
+    #[test]
+    fn every_resume_name_is_ascii() {
+        for (_, file) in RESUME_FILES {
+            assert!(file.is_ascii(), "{file}");
+        }
+    }
+
+    /// A retired name must lead to a file that is still published, and must not shadow one.
+    #[test]
+    fn every_retired_name_redirects_to_a_published_one() {
+        let published: Vec<_> = RESUME_FILES.iter().map(|&(_, file)| file).collect();
+        for (retired, current) in RETIRED_RESUME_FILES {
+            assert!(published.contains(&current), "{retired} -> {current}");
+            assert!(
+                !published.contains(&retired),
+                "{retired} is still published"
+            );
+        }
+    }
 }

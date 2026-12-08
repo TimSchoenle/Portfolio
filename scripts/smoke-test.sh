@@ -157,6 +157,11 @@ expect_header /icon-512.png content-type image/png
 expect_status /apple-touch-icon.png 200
 expect_status /favicon.ico 200
 expect_header /favicon.ico content-type image/x-icon
+expect_status /resume/Tim-Schoenle-Resume.pdf 200
+expect_header /resume/Tim-Schoenle-Resume.pdf content-type application/pdf
+# A link shared before the names became ASCII still lands on the resume.
+expect_status '/resume/Tim-Sch%C3%B6nle-Resume.pdf' 308
+expect_header '/resume/Tim-Sch%C3%B6nle-Resume.pdf' location /resume/Tim-Schoenle-Resume.pdf
 expect_status /licenses 200
 expect_body_contains /licenses 'Permission is hereby granted, free of charge'
 expect_body_contains /licenses 'MIT License'
