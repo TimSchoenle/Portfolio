@@ -157,13 +157,35 @@ mod tests {
     }
 
     /// The description is cut at roughly 155 characters in a search result, and the sentence has
-    /// to still say something there.
+    /// to still say something there. That holds for each language's translation too.
     #[test]
     fn description_survives_serp_truncation() {
-        let chars = CONFIG.description.chars().count();
-        assert!(
-            (110..=160).contains(&chars),
-            "description is {chars} characters; aim for 110-160",
+        let de = strings_of(I18N_DE);
+        let translated = de.get("meta.description").map(String::as_str);
+        for description in [Some(CONFIG.description), translated] {
+            let description = description.expect("de.json has meta.description");
+            let chars = description.chars().count();
+            assert!(
+                (110..=160).contains(&chars),
+                "description is {chars} characters; aim for 110-160: {description}",
+            );
+        }
+    }
+
+    /// The English page head reads `meta.description`; it must say what [`CONFIG`] says, which
+    /// the resume, the social card and the manifest read.
+    #[test]
+    fn english_description_matches_config() {
+        assert_eq!(
+            strings_of(I18N_EN)
+                .get("meta.description")
+                .map(String::as_str),
+            Some(CONFIG.description),
+        );
+        assert_ne!(
+            strings_of(I18N_DE).get("meta.description"),
+            strings_of(I18N_EN).get("meta.description"),
+            "de.json must translate meta.description",
         );
     }
 

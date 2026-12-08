@@ -1,4 +1,7 @@
 {
+  "meta": {
+    "description": "Tim Schönle — Senior Softwareentwickler für skalierbare Backend-Systeme in Java, Rust und TypeScript, durchgängig auf Kubernetes ausgeliefert."
+  },
   "common": {
     "country": "Deutschland",
     "region": "Baden-Württemberg",
