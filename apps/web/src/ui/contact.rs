@@ -187,10 +187,13 @@ fn CopyEmailButton(idle: String, copied: String, failed: String) -> Element {
                     let attempt = attempts.get().wrapping_add(1);
                     attempts.set(attempt);
                     let attempts = attempts.clone();
-                    wasm_bindgen_futures::spawn_local(async move {
+                    // `spawn`, not `spawn_local`: the handler runs in this component's scope, so
+                    // the task is dropped with the button rather than setting `outcome` after
+                    // the section has unmounted.
+                    spawn(async move {
                         // Clipboard writes need not settle in click order, so a result or a
                         // timer from an earlier click must not replace a later one's.
-                        let worked = copy_email().await;
+                        let worked = crate::ui::clipboard::copy_email().await;
                         if attempts.get() != attempt {
                             return;
                         }
@@ -224,23 +227,6 @@ fn copy_label(outcome: Option<bool>, idle: String, copied: String, failed: Strin
         Some(true) => copied,
         Some(false) => failed,
     }
-}
-
-/// Copies the email address to the clipboard and reports whether it worked.
-// `navigator.clipboard` is undefined outside a secure context and in browsers without the API,
-// where calling `writeText` on it would throw through this future instead of failing it.
-#[cfg(all(feature = "web", target_arch = "wasm32"))]
-async fn copy_email() -> bool {
-    let Some(win) = web_sys::window() else {
-        return false;
-    };
-    let clipboard = win.navigator().clipboard();
-    if clipboard.is_undefined() {
-        return false;
-    }
-    wasm_bindgen_futures::JsFuture::from(clipboard.write_text(CONFIG.email))
-        .await
-        .is_ok()
 }
 
 /// Renders the resume download link, with a button that shows the PDF's fingerprint when one was
@@ -303,11 +289,21 @@ fn ResumeDownload(
 #[cfg(feature = "web")]
 fn use_type_in(typed: Signal<String>, section_el: Signal<Option<web_sys::Element>>) {
     use crate::hooks::{InViewGuard, element_in_view, observe_once, prefers_reduced_motion};
+    use dioxus::core::{Runtime, current_scope_id};
     use std::cell::RefCell;
     use std::rc::Rc;
 
     let guard: Rc<RefCell<Option<InViewGuard>>> = use_hook(|| Rc::new(RefCell::new(None)));
     let full_command = use_hook(|| typed.peek().clone());
+    // The observer calls back from outside the Dioxus runtime, where a bare `spawn` has no scope
+    // to attach to. The runtime and this component's scope are captured here so the typing task
+    // is spawned into the component: owned by it, the task is dropped when the section unmounts
+    // instead of writing to a signal that no longer exists. `in_scope` needs that scope alive
+    // whenever the callback runs, which `guard` ensures: it is a hook of this component, and its
+    // drop disconnects the observer, so the callback cannot fire after unmount. Keep the guard
+    // here; moved elsewhere, a late callback would panic on the missing scope.
+    let runtime = use_hook(Runtime::current);
+    let scope = current_scope_id();
     let mut typed = typed;
     use_effect(move || {
         let Some(el) = section_el() else { return };
@@ -318,21 +314,24 @@ fn use_type_in(typed: Signal<String>, section_el: Signal<Option<web_sys::Element
         // Below the fold: clear now (unseen), type in on intersection.
         typed.set(String::new());
         let full_command = full_command.clone();
+        let runtime = Rc::clone(&runtime);
         *guard.borrow_mut() = observe_once(&el, 0.3, move || {
             let target: Vec<char> = full_command.chars().collect();
             let mut typed = typed;
-            wasm_bindgen_futures::spawn_local(async move {
-                for i in 0..=target.len() {
-                    typed.set(target[..i].iter().collect());
-                    // `random()` is in [0, 1), so the product is a whole number in 0..40.
-                    #[expect(
-                        clippy::cast_possible_truncation,
-                        clippy::cast_sign_loss,
-                        reason = "bounded to 0..40 by construction"
-                    )]
-                    let jitter = (js_sys::Math::random() * 40.0) as u32;
-                    gloo_timers::future::TimeoutFuture::new(40 + jitter).await;
-                }
+            runtime.in_scope(scope, || {
+                spawn(async move {
+                    for i in 0..=target.len() {
+                        typed.set(target[..i].iter().collect());
+                        // `random()` is in [0, 1), so the product is a whole number in 0..40.
+                        #[expect(
+                            clippy::cast_possible_truncation,
+                            clippy::cast_sign_loss,
+                            reason = "bounded to 0..40 by construction"
+                        )]
+                        let jitter = (js_sys::Math::random() * 40.0) as u32;
+                        gloo_timers::future::TimeoutFuture::new(40 + jitter).await;
+                    }
+                });
             });
         });
     });

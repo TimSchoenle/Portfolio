@@ -123,8 +123,8 @@ pub fn init(config: &SentryConfig) -> Result<TelemetryGuard, TelemetryError> {
         .release(release(config))
         .in_app_include(IN_APP.to_vec());
     options.dsn = Some(dsn);
-    if let Some(server_name) = config.server_name.clone() {
-        options = options.server_name(server_name);
+    if let Some(server_name) = config.server_name() {
+        options = options.server_name(server_name.to_owned());
     }
 
     // Every field `apply_defaults` would otherwise fill from `SENTRY_DSN`, `SENTRY_RELEASE` or
@@ -262,13 +262,16 @@ fn env_filter() -> EnvFilter {
 // The profile is the only distinction this workspace has: it ships one image, and what separates
 // a developer's `dx serve` from the deployed container is what it was compiled as.
 fn environment(config: &SentryConfig) -> String {
-    config.environment.clone().unwrap_or_else(|| {
-        if cfg!(debug_assertions) {
-            "development".to_owned()
-        } else {
-            "production".to_owned()
-        }
-    })
+    config.environment().map_or_else(
+        || {
+            if cfg!(debug_assertions) {
+                "development".to_owned()
+            } else {
+                "production".to_owned()
+            }
+        },
+        str::to_owned,
+    )
 }
 
 /// Returns the release tag, from the configuration or else from the version this binary was built
@@ -277,10 +280,10 @@ fn environment(config: &SentryConfig) -> String {
 // from a new workspace version, so the bare version is what makes a regression attributable to
 // one.
 fn release(config: &SentryConfig) -> String {
-    config
-        .release
-        .clone()
-        .unwrap_or_else(|| format!("{RELEASE_PREFIX}@{}", env!("CARGO_PKG_VERSION")))
+    config.release().map_or_else(
+        || format!("{RELEASE_PREFIX}@{}", env!("CARGO_PKG_VERSION")),
+        str::to_owned,
+    )
 }
 
 /// The level spans are collected at, matching the SDK's long-standing default.
@@ -559,5 +562,13 @@ mod tests {
         };
         assert_eq!(environment(&overridden), "staging");
         assert_eq!(release(&overridden), "portfolio@custom");
+
+        let blank = SentryConfig {
+            environment: Some(String::new()),
+            release: Some("  ".to_owned()),
+            ..SentryConfig::default()
+        };
+        assert_eq!(environment(&blank), environment(&config));
+        assert_eq!(release(&blank), release(&config));
     }
 }

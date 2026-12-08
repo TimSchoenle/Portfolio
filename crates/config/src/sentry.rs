@@ -230,6 +230,26 @@ impl SentryConfig {
             .filter(|dsn| !dsn.is_empty())
     }
 
+    /// Returns the configured environment tag, or `None` when unset or blank.
+    // Blank reads as unset, so `PORTFOLIO_SENTRY__ENVIRONMENT=` falls back to the build profile
+    // instead of tagging every event with an empty environment.
+    #[must_use]
+    pub fn environment(&self) -> Option<&str> {
+        present(self.environment.as_deref())
+    }
+
+    /// Returns the configured release tag, or `None` when unset or blank.
+    #[must_use]
+    pub fn release(&self) -> Option<&str> {
+        present(self.release.as_deref())
+    }
+
+    /// Returns the configured host tag, or `None` when unset or blank.
+    #[must_use]
+    pub fn server_name(&self) -> Option<&str> {
+        present(self.server_name.as_deref())
+    }
+
     /// Reports whether a client should be installed: [`enabled`](Self::enabled) with a usable
     /// [`dsn`](Self::dsn).
     #[must_use]
@@ -266,6 +286,11 @@ impl SentryConfig {
         check_rate("sentry.traces_sample_rate", self.traces_sample_rate)?;
         Ok(())
     }
+}
+
+/// Returns `value` trimmed, or `None` when it is absent or blank.
+fn present(value: Option<&str>) -> Option<&str> {
+    value.map(str::trim).filter(|value| !value.is_empty())
 }
 
 /// Checks that `rate`, the value of `key`, is a fraction the SDK can sample by.
@@ -342,6 +367,31 @@ impl core::error::Error for SentryConfigError {}
 mod tests {
     use super::{SentryConfig, SentryConfigError, SentryLevel};
     use secrecy::SecretString;
+
+    /// `KEY=` is how a container platform spells a declared-but-unset variable, so a blank tag
+    /// must fall back to its default rather than tag every event with an empty string.
+    #[test]
+    fn blank_tags_read_as_unset() {
+        let blank = SentryConfig {
+            environment: Some(String::new()),
+            release: Some("   ".to_owned()),
+            server_name: Some("\t".to_owned()),
+            ..SentryConfig::default()
+        };
+        assert_eq!(blank.environment(), None);
+        assert_eq!(blank.release(), None);
+        assert_eq!(blank.server_name(), None);
+
+        let set = SentryConfig {
+            environment: Some(" staging ".to_owned()),
+            release: Some("portfolio@1".to_owned()),
+            server_name: Some("edge".to_owned()),
+            ..SentryConfig::default()
+        };
+        assert_eq!(set.environment(), Some("staging"));
+        assert_eq!(set.release(), Some("portfolio@1"));
+        assert_eq!(set.server_name(), Some("edge"));
+    }
 
     /// A deployment that says nothing about Sentry gets no client and no egress. Every key is
     /// `#[serde(default)]`, twice over — once on `sentry` in the aggregate, once per field here

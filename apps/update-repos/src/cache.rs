@@ -43,14 +43,15 @@ pub fn is_cached_fresh(path: &Path, now: OffsetDateTime, ttl: Duration) -> bool 
     is_fresh(&file.generated_at, now, ttl)
 }
 
-/// Reports whether `generated_at`, an RFC 3339 timestamp, is less than `ttl` before `now`.
+/// Reports whether `generated_at`, an RFC 3339 timestamp, lies less than `ttl` from `now`.
 ///
-/// Exactly `ttl` old is stale, and an unparsable stamp is stale. A timestamp in the future is
-/// fresh, so clock skew between the machine that wrote the file and the one reading it does not
-/// cost an API call.
+/// Exactly `ttl` old is stale, and an unparsable stamp is stale. A timestamp less than `ttl` in
+/// the future is fresh, so clock skew between the machine that wrote the file and the one reading
+/// it does not cost an API call. One further ahead is stale: a stamp written by a badly wrong
+/// clock would otherwise stay fresh on every machine until real time caught up with it.
 pub fn is_fresh(generated_at: &str, now: OffsetDateTime, ttl: Duration) -> bool {
     match OffsetDateTime::parse(generated_at, &Rfc3339) {
-        Ok(generated) => now - generated < ttl,
+        Ok(generated) => (now - generated).abs() < ttl,
         Err(_) => false,
     }
 }
@@ -97,5 +98,13 @@ mod tests {
         // Clock skew should not trigger an unnecessary refetch.
         let stamp = "2026-06-28T12:30:00Z";
         assert!(is_fresh(stamp, now(), LOCAL_TTL));
+    }
+
+    #[test]
+    fn far_future_timestamp_is_stale() {
+        // A stamp from a broken clock must not pin the cache until real time catches up.
+        assert!(!is_fresh("2099-01-01T00:00:00Z", now(), CI_TTL));
+        // Exactly `ttl` ahead is stale, mirroring exactly `ttl` behind.
+        assert!(!is_fresh("2026-06-28T13:00:00Z", now(), LOCAL_TTL));
     }
 }

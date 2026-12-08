@@ -14,9 +14,11 @@ use super::{config, legal, router, telemetry};
 
 /// Runs the SSR server on `IP`/`PORT`, default `127.0.0.1:8080`, until it is stopped.
 ///
-/// A release build returns once `SIGTERM` or `SIGINT` has drained it. A development build runs
-/// under `dioxus::serve` and never returns. Configuration is read once, before the runtime exists,
-/// and a configuration that cannot be loaded ends the process with a non-zero exit code.
+/// A release build returns once `SIGTERM` or `SIGINT` has drained it, and ends the process with a
+/// non-zero exit code when the runtime or listener cannot be set up or the serve loop fails. A
+/// development build runs under `dioxus::serve` and never returns. Configuration is read once,
+/// before the runtime exists, and a configuration that cannot be loaded ends the process with a
+/// non-zero exit code.
 // Failing at start-up means the container never reports ready instead of serving a degraded site.
 pub fn serve() {
     let config = Arc::new(config::load());
@@ -36,9 +38,16 @@ pub fn serve() {
     // `sentry.enabled` off this installs nothing and the framework's subscriber stands.
     //
     // The binding is held for the rest of `serve`. In a release build that ends after a graceful
-    // shutdown, and dropping it is what flushes the Sentry transport; see
-    // `telemetry::TelemetryGuard`.
-    let _telemetry = match telemetry::init(&config.sentry) {
+    // shutdown, or is dropped explicitly before a failing exit, and dropping it is what flushes
+    // the Sentry transport; see `telemetry::TelemetryGuard`.
+    #[cfg_attr(
+        debug_assertions,
+        expect(
+            unused_variables,
+            reason = "held, never read, while the diverging `dioxus::serve` runs"
+        )
+    )]
+    let telemetry = match telemetry::init(&config.sentry) {
         Ok(guard) => guard,
         Err(err) => config::refuse(&err),
     };
@@ -53,20 +62,29 @@ pub fn serve() {
         async move { Ok(router::router(&config, legal, paths)) }
     });
 
-    // A release build serves until it is told to stop, then returns, so `_telemetry` drops and
-    // the Sentry client flushes what its transport still holds.
+    // A release build serves until it is told to stop, then returns, so `telemetry` drops and
+    // the Sentry client flushes what its transport still holds. A failure drops it by hand
+    // first, because `process::exit` runs no destructors and the error just logged would
+    // otherwise never leave the process.
     #[cfg(not(debug_assertions))]
-    serve_until_signalled(move || router::router(&config, legal, paths));
+    if let Err(code) = serve_until_signalled(move || router::router(&config, legal, paths)) {
+        drop(telemetry);
+        std::process::exit(code);
+    }
 }
 
-/// The exit code for a listener that cannot be set up, `EX_OSERR` from `sysexits.h`.
+/// The exit code for a runtime or listener that cannot be set up, or a serve loop that fails,
+/// `EX_OSERR` from `sysexits.h`.
 ///
-/// The address is taken or not bindable, which is the host's problem instead of the
-/// configuration's.
+/// The address is taken or not bindable, or the host refused a thread or a socket, which is the
+/// host's problem instead of the configuration's.
 #[cfg(not(debug_assertions))]
 const EX_OSERR: i32 = 71;
 
 /// Serves `app` until `SIGTERM` or `SIGINT`, then drains in-flight requests and returns.
+///
+/// Returns the exit code the process should end with when the runtime or listener cannot be set
+/// up or `axum::serve` fails; the error has already been reported.
 ///
 /// It does what `dioxus::serve` does outside development (the framework's logger, a listener on
 /// `IP`/`PORT`, `axum::serve`) plus the graceful shutdown that one lacks. `app` builds the router
@@ -78,30 +96,30 @@ const EX_OSERR: i32 = 71;
 // grace period (10 s for Docker, 30 s for Kubernetes) and then `SIGKILL`s the process, cutting off
 // whatever requests were in flight.
 #[cfg(not(debug_assertions))]
-fn serve_until_signalled(app: impl FnOnce() -> Router) {
+fn serve_until_signalled(app: impl FnOnce() -> Router) -> Result<(), i32> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
-        .unwrap_or_else(|err| exit_unavailable("cannot start the async runtime", &err));
-    runtime.block_on(async move {
+        .map_err(|err| unavailable("cannot start the async runtime", &err))?;
+    let outcome = runtime.block_on(async move {
         // A no-op when telemetry has already installed a subscriber, as under `dioxus::serve`.
         dioxus::logger::initialize_default();
         let addr = dioxus::cli_config::fullstack_address_or_localhost();
         let listener = tokio::net::TcpListener::bind(addr)
             .await
-            .unwrap_or_else(|err| exit_unavailable(&format!("cannot listen on {addr}"), &err));
+            .map_err(|err| unavailable(&format!("cannot listen on {addr}"), &err))?;
         tracing::info!("listening on {addr}");
-        match axum::serve(listener, app())
+        axum::serve(listener, app())
             .with_graceful_shutdown(shutdown_signal())
             .await
-        {
-            Ok(()) => tracing::info!("every in-flight request finished; exiting"),
-            Err(err) => tracing::error!("the server stopped with an error: {err}"),
-        }
+            .map_err(|err| unavailable("the server stopped with an error", &err))?;
+        tracing::info!("every in-flight request finished; exiting");
+        Ok(())
     });
     // Bounded, because a task still parked on the blocking pool would otherwise hold the exit
     // open for as long as it likes, which is the wait this function exists to remove.
     runtime.shutdown_timeout(RUNTIME_SHUTDOWN_TIMEOUT);
+    outcome
 }
 
 /// How long the runtime may take to wind down its worker and blocking threads once every
@@ -109,11 +127,18 @@ fn serve_until_signalled(app: impl FnOnce() -> Router) {
 #[cfg(not(debug_assertions))]
 const RUNTIME_SHUTDOWN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
-/// Ends the process with [`EX_OSERR`], naming what could not be set up.
+/// Reports what could not be set up or kept running, and returns [`EX_OSERR`].
+///
+/// Through `tracing` once a subscriber exists, so a Sentry layer sees it, and to stderr before
+/// one does, so the message is never lost.
 #[cfg(not(debug_assertions))]
-fn exit_unavailable(what: &str, err: &dyn std::fmt::Display) -> ! {
-    eprintln!("portfolio: {what}: {err}");
-    std::process::exit(EX_OSERR)
+fn unavailable(what: &str, err: &dyn std::fmt::Display) -> i32 {
+    if tracing::dispatcher::has_been_set() {
+        tracing::error!("{what}: {err}");
+    } else {
+        eprintln!("portfolio: {what}: {err}");
+    }
+    EX_OSERR
 }
 
 /// Resolves on the first `SIGTERM`, which Docker and the kubelet send, or `SIGINT` (Ctrl-C).

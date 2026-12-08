@@ -10,6 +10,8 @@
 pub mod about;
 pub mod canonical;
 pub mod chapter_rail;
+#[cfg(all(feature = "web", target_arch = "wasm32"))]
+mod clipboard;
 pub mod contact;
 pub mod experience;
 pub mod external_link;
