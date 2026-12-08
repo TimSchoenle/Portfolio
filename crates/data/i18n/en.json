@@ -35,7 +35,8 @@
     "languageToggle": "Switch language to German",
     "paletteTitle": "Command palette (Ctrl+K / ⌘K)",
     "sectionNav": "Section navigation",
-    "intro": "Intro"
+    "intro": "Intro",
+    "skipToContent": "Skip to content"
   },
   "hero": {
     "statusLabel": "STATUS",
@@ -160,6 +161,7 @@
     "intro": "Email is the fastest way to reach me.",
     "copy": "Copy",
     "copied": "Copied ✓",
+    "copyFailed": "Couldn’t copy — use the address above",
     "write": "Write",
     "resumeEn": "Resume (EN)",
     "resumeDe": "Resume (DE)",

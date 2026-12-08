@@ -11,19 +11,19 @@
 //! names a second time to say which text belonged to which.
 
 use dioxus::prelude::*;
-use portfolio_data::{CONFIG, licenses::LicensesFile};
+use portfolio_data::{CONFIG, display_url, licenses::LicensesFile};
 
 use crate::embedded::licenses::load_licenses;
-use crate::i18n::use_i18n;
+use crate::i18n::use_t;
 use crate::routes::Route;
 use crate::ui::canonical::Canonical;
+use crate::ui::external_link::ExternalLink;
 
 /// Renders the inventory `cargo about` produced for this build, or a localized notice when the
 /// build produced none.
 #[component]
 pub fn Licenses() -> Element {
-    let i18n = use_i18n().i18n;
-    let t = move |k: &str| i18n.read().t(k);
+    let t = use_t();
 
     let title = t("licenses.title");
     let full_title = format!("{} · {}", title, CONFIG.full_name);
@@ -53,8 +53,7 @@ pub fn Licenses() -> Element {
 // everything below can take the document as a plain `&'static` borrow instead of an `Option`.
 #[component]
 fn Inventory(file: &'static LicensesFile) -> Element {
-    let i18n = use_i18n().i18n;
-    let t = move |k: &str| i18n.read().t(k);
+    let t = use_t();
 
     // The join, done once: each dependency with the license texts naming it.
     let dependencies = file.dependencies();
@@ -105,12 +104,10 @@ fn Inventory(file: &'static LicensesFile) -> Element {
                                 // link there would swallow the click on the one
                                 // word a reader aims at to open the row.
                                 if let Some(url) = dep.repository.as_deref() {
-                                    a {
+                                    ExternalLink {
                                         class: "license-dep-repo",
                                         href: "{url}",
-                                        target: "_blank",
-                                        rel: "noopener noreferrer",
-                                        {url.trim_start_matches("https://").trim_start_matches("http://")}
+                                        {display_url(url)}
                                     }
                                 }
                                 {row.texts.iter().enumerate().map(|(i, l)| rsx! {

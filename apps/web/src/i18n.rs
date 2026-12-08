@@ -24,6 +24,15 @@ pub fn use_i18n() -> I18nContext {
     use_context::<I18nContext>()
 }
 
+/// Returns a lookup that translates a dotted key, such as `nav.about`, in the active language.
+///
+/// The lookup reads the language signal on every call, so a component that uses it re-renders when
+/// the language changes.
+pub fn use_t() -> impl Fn(&str) -> String + Copy {
+    let i18n = use_i18n().i18n;
+    move |key: &str| i18n.read().t(key)
+}
+
 /// Switches the page to `code`: persists it as the cookie, drops any `?lang=` from the address
 /// and re-renders.
 // A `?lang=` left in the address would override the new choice on the next load.

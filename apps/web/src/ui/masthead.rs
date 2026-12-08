@@ -5,19 +5,8 @@ use portfolio_data::CONFIG;
 
 use crate::i18n::{switch_language, use_i18n};
 use crate::routes::Route;
-use crate::sections::{section_id, section_num};
+use crate::sections::{NAV_SECTIONS, section_id, section_num};
 use portfolio_data::{SITE_LANGUAGES, next_language};
-
-/// The home-page sections in nav order, as `(section slug, i18n key)`.
-///
-/// Anchors resolve through [`section_id`], which tracks the numbering.
-pub const SECTIONS: [(&str, &str); 5] = [
-    ("about", "nav.about"),
-    ("stack", "nav.skills"),
-    ("work", "nav.projects"),
-    ("experience", "nav.experience"),
-    ("contact", "nav.contact"),
-];
 
 /// Navigates to a home-page section from anywhere in the app.
 ///
@@ -31,6 +20,14 @@ pub fn goto_section(on_home: bool, id: String) {
         navigator().push(Route::Home {});
         crate::hooks::scroll_to_soon(id);
     }
+}
+
+/// Reports whether a user agent string belongs to an Apple platform, whose keyboards have ⌘.
+#[cfg(any(feature = "web", test))]
+fn is_apple_platform(user_agent: &str) -> bool {
+    ["Macintosh", "Mac OS X", "iPhone", "iPad"]
+        .iter()
+        .any(|marker| user_agent.contains(marker))
 }
 
 /// Renders the fixed top bar and raises `on_open_palette` when the palette trigger is clicked.
@@ -64,6 +61,22 @@ pub fn Masthead(on_open_palette: EventHandler<()>) -> Element {
     #[cfg(feature = "web")]
     let on_home = matches!(use_route::<Route>(), Route::Home {});
 
+    // The shortcut as this keyboard spells it. The server cannot know the platform, so it renders
+    // the Mac spelling and the client corrects it after hydration.
+    let shortcut = use_signal(|| "⌘K");
+    #[cfg(feature = "web")]
+    {
+        let mut shortcut = shortcut;
+        use_effect(move || {
+            let apple = web_sys::window()
+                .and_then(|w| w.navigator().user_agent().ok())
+                .is_some_and(|agent| is_apple_platform(&agent));
+            if !apple {
+                shortcut.set("Ctrl K");
+            }
+        });
+    }
+
     let search_label = t("nav.search");
     let palette_title = t("nav.paletteTitle");
     let lang_aria = t("nav.languageToggle");
@@ -77,7 +90,7 @@ pub fn Masthead(on_open_palette: EventHandler<()>) -> Element {
             }
 
             nav { class: "masthead-nav",
-                {SECTIONS.iter().map(|(slug, key)| {
+                {NAV_SECTIONS.iter().map(|(slug, key)| {
                     let id = section_id(slug);
                     let num = section_num(slug);
                     let label = t(key);
@@ -102,18 +115,21 @@ pub fn Masthead(on_open_palette: EventHandler<()>) -> Element {
             }
 
             div { class: "masthead-right",
+                // The descriptions are hidden text, not `aria-label`s, so each button's accessible
+                // name still starts with the words on it, which is what voice control matches.
                 button {
                     class: "cmdk-trigger",
                     onclick: move |_| on_open_palette.call(()),
                     title: "{palette_title}",
-                    "aria-label": "{palette_title}",
-                    span { "⌘K" }
+                    span { class: "cmdk-key", "{shortcut}" }
                     span { class: "mono text-muted ml-2", "{search_label}" }
+                    span { class: "sr-only", " {palette_title}" }
                 }
                 button {
                     class: "lang-toggle",
                     onclick: move |_| switch_language(&ctx, next_lang),
-                    "aria-label": "{lang_aria}",
+                    title: "{lang_aria}",
+                    span { class: "sr-only", "{lang_aria} " }
                     span { class: "mono",
                         for (i, language) in SITE_LANGUAGES.iter().enumerate() {
                             if i > 0 {
@@ -128,5 +144,24 @@ pub fn Masthead(on_open_palette: EventHandler<()>) -> Element {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_apple_platform;
+
+    #[test]
+    fn recognizes_apple_user_agents_only() {
+        assert!(is_apple_platform(
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15"
+        ));
+        assert!(is_apple_platform(
+            "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X)"
+        ));
+        assert!(!is_apple_platform(
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+        ));
+        assert!(!is_apple_platform("Mozilla/5.0 (X11; Linux x86_64)"));
     }
 }

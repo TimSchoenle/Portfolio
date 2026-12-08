@@ -35,7 +35,8 @@
     "languageToggle": "Sprache auf Englisch umstellen",
     "paletteTitle": "Befehlspalette (Strg+K / ⌘K)",
     "sectionNav": "Abschnittsnavigation",
-    "intro": "Intro"
+    "intro": "Intro",
+    "skipToContent": "Zum Inhalt springen"
   },
   "hero": {
     "statusLabel": "STATUS",
@@ -160,6 +161,7 @@
     "intro": "Am schnellsten erreichbar per E-Mail.",
     "copy": "Kopieren",
     "copied": "Kopiert ✓",
+    "copyFailed": "Kopieren nicht möglich – Adresse oben nutzen",
     "write": "Schreiben",
     "resumeEn": "Lebenslauf (EN)",
     "resumeDe": "Lebenslauf (DE)",

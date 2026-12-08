@@ -22,7 +22,7 @@ pub fn Home() -> Element {
         document::Title { "{CONFIG.title}" }
         Canonical { path: "/" }
         ChapterRail {}
-        main { class: "main-container",
+        div { class: "main-container",
             Hero {}
             About {}
             Skills {}

@@ -43,7 +43,8 @@ pub use language::{
 pub use repos::{Repo, ReposFile, lang_color};
 pub use resume::ResumeFingerprints;
 pub use site::{
-    APP_ICONS, CONFIG, Config, OG_IMAGE_FILE, OG_IMAGE_SIZE, TITLE_SEPARATOR, document_title,
+    APP_ICONS, CONFIG, Config, OG_IMAGE_FILE, OG_IMAGE_SIZE, TITLE_SEPARATOR, display_url,
+    document_title,
 };
 pub use skills::{MIN_CONFIDENCE, Quadrant, SKILLS, Skill, matrix_skills};
 

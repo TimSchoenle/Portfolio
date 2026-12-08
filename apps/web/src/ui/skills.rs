@@ -7,7 +7,7 @@ use dioxus::prelude::*;
 use i18nrs::I18n;
 use portfolio_data::{Quadrant, Skill, matrix_skills};
 
-use crate::i18n::use_i18n;
+use crate::i18n::{use_i18n, use_t};
 use crate::sections::{section_id, section_label};
 use crate::ui::radar::Radar;
 use crate::ui::reveal::Reveal;
@@ -19,8 +19,7 @@ static MATRIX: LazyLock<Vec<Skill>> = LazyLock::new(matrix_skills);
 /// Renders the stack section, with the quadrant chips and the radar sharing one selection.
 #[component]
 pub fn Skills() -> Element {
-    let i18n = use_i18n().i18n;
-    let t = move |k: &str| i18n.read().t(k);
+    let t = use_t();
     let active = use_signal(|| None::<Quadrant>);
     let mut hovered = use_signal(|| None::<Skill>);
 
@@ -65,15 +64,17 @@ pub fn Skills() -> Element {
 /// Choosing the active quadrant again clears the selection.
 #[component]
 fn QuadrantChips(active: Signal<Option<Quadrant>>) -> Element {
-    let i18n = use_i18n().i18n;
-    let t = move |k: &str| i18n.read().t(k);
+    let t = use_t();
     let all_cls = if active().is_none() {
         "filter-chip active"
     } else {
         "filter-chip"
     };
     rsx! {
-        button { class: "{all_cls}", onclick: move |_| active.set(None),
+        button {
+            class: "{all_cls}",
+            "aria-pressed": "{active().is_none()}",
+            onclick: move |_| active.set(None),
             span { class: "mono", {t("common.all")} }
         }
         {Quadrant::all().into_iter().map(|q| {
@@ -84,6 +85,7 @@ fn QuadrantChips(active: Signal<Option<Quadrant>>) -> Element {
                 button {
                     key: "{label}",
                     class: "{cls}",
+                    "aria-pressed": "{is_active}",
                     onclick: move |_| active.set(if is_active { None } else { Some(q) }),
                     span { class: "mono", "{label}" }
                 }
@@ -190,6 +192,12 @@ mod tests {
         let html = render("en", || rsx! { Skills {} });
         // "All" is the only active chip, no category is dimmed, and the readout shows the hint.
         assert_eq!(html.matches("filter-chip active").count(), 1);
+        // Each chip states whether it is pressed, and only "All" is.
+        assert_eq!(
+            html.matches("aria-pressed=").count(),
+            Quadrant::all().len() + 1
+        );
+        assert_eq!(html.matches(r#"aria-pressed="true""#).count(), 1);
         assert!(!html.contains("stack-cat dim"));
         assert!(html.contains(&text("en", "skills.hoverHint")));
     }

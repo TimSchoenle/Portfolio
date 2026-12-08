@@ -15,7 +15,8 @@
 use std::fmt::Write as _;
 
 use portfolio_data::{
-    CONFIG, EDUCATION, Quadrant, experiences_sorted, format_period_years, matrix_skills,
+    CONFIG, EDUCATION, Quadrant, display_url, experiences_sorted, format_period_years,
+    matrix_skills,
 };
 
 use crate::fit::Detail;
@@ -547,14 +548,6 @@ fn photo_block(l: &Layout, photo: Photo<'_>) -> String {
     )
 }
 
-/// Strips the scheme and any `www.` from `url`, for a human-readable link label.
-fn strip_scheme(url: &str) -> String {
-    url.trim_start_matches("https://")
-        .trim_start_matches("http://")
-        .trim_start_matches("www.")
-        .to_string()
-}
-
 /// Builds the contact block: the region-level location and the live accent links, each under its
 /// label.
 // No icons: inline SVG is unavailable in the offline Typst build. The label sits above the value
@@ -623,15 +616,15 @@ fn contact_block(t: &Translations, l: &Layout) -> String {
         ),
         row(
             label(&lbl("web")),
-            link(CONFIG.url, &strip_scheme(CONFIG.url)),
+            link(CONFIG.url, display_url(CONFIG.url)),
         ),
         row(
             label(&lbl("github")),
-            link(CONFIG.github, &strip_scheme(CONFIG.github)),
+            link(CONFIG.github, display_url(CONFIG.github)),
         ),
         row(
             label(&lbl("linkedin")),
-            link(CONFIG.linkedin, &strip_scheme(CONFIG.linkedin)),
+            link(CONFIG.linkedin, display_url(CONFIG.linkedin)),
         ),
     ]
     .join(",\n");
@@ -828,12 +821,6 @@ mod tests {
             "#box[Web-Frontends] and APIs"
         );
         assert_eq!(keep_compounds("no compounds"), "no compounds");
-    }
-
-    #[test]
-    fn strips_the_scheme_and_www_from_a_link_label() {
-        assert_eq!(strip_scheme("https://www.example.com/x"), "example.com/x");
-        assert_eq!(strip_scheme("http://example.com"), "example.com");
     }
 
     #[test]

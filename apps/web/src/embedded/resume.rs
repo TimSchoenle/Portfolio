@@ -13,10 +13,17 @@ pub fn load_resume_fingerprints() -> Option<ResumeFingerprints> {
 }
 
 /// Parses a fingerprint manifest, or returns `None` when it lists no file or does not parse.
+// Like `super::licenses`, only a parse failure is worth a console warning: an empty manifest is the
+// ordinary state of a build that produced no resume.
 fn parse(json: &str) -> Option<ResumeFingerprints> {
-    serde_json::from_str::<ResumeFingerprints>(json)
-        .ok()
-        .filter(|parsed| !parsed.is_empty())
+    match serde_json::from_str::<ResumeFingerprints>(json) {
+        Ok(parsed) if !parsed.is_empty() => Some(parsed),
+        Ok(_) => None,
+        Err(err) => {
+            crate::console::warn(format_args!("resume-fingerprint.json parse failed: {err}"));
+            None
+        }
+    }
 }
 
 #[cfg(test)]

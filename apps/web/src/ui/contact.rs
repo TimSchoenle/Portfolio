@@ -6,11 +6,12 @@
 //! full and the copy button gives immediate visual feedback.
 
 use dioxus::prelude::*;
-use portfolio_data::{CONFIG, language_or_default};
+use portfolio_data::{CONFIG, display_url, language_or_default};
 
 use crate::embedded::resume::load_resume_fingerprints;
 use crate::i18n::use_i18n;
 use crate::sections::{section_id, section_label};
+use crate::ui::external_link::ExternalLink;
 use crate::ui::reveal::Reveal;
 use crate::ui::section_header::SectionHeader;
 
@@ -31,10 +32,7 @@ pub fn Contact() -> Element {
     });
 
     let mailto = format!("mailto:{}", CONFIG.email);
-    let url_display = CONFIG
-        .url
-        .trim_start_matches("https://")
-        .trim_start_matches("http://");
+    let url_display = display_url(CONFIG.url);
 
     // The typed-in `ssh` command. Rendered in full on the server / no-JS view
     // and under reduced motion; on the client it is cleared while below the fold
@@ -86,16 +84,17 @@ pub fn Contact() -> Element {
                     Reveal { delay: 260,
                         div { class: "contact-actions",
                             CopyEmailButton {
-                                copy_label: t("contact.copy"),
-                                copied_label: t("contact.copied"),
+                                idle: t("contact.copy"),
+                                copied: t("contact.copied"),
+                                failed: t("contact.copyFailed"),
                             }
                             a { href: "{mailto}", class: "btn-outline",
                                 span { class: "mono", {format!("{} →", t("contact.write"))} }
                             }
-                            a { href: CONFIG.github, target: "_blank", rel: "noreferrer", class: "btn-outline",
+                            ExternalLink { href: CONFIG.github, class: "btn-outline",
                                 span { class: "mono", "GitHub →" }
                             }
-                            a { href: CONFIG.linkedin, target: "_blank", rel: "noreferrer", class: "btn-outline",
+                            ExternalLink { href: CONFIG.linkedin, class: "btn-outline",
                                 span { class: "mono", "LinkedIn →" }
                             }
                             ResumeDownload {
@@ -104,7 +103,7 @@ pub fn Contact() -> Element {
                                 digest: resume_digest,
                                 note: t("contact.fingerprintNote"),
                             }
-                            a { href: CONFIG.url, target: "_blank", rel: "noreferrer", class: "btn-outline",
+                            ExternalLink { href: CONFIG.url, class: "btn-outline",
                                 span { class: "mono", "{url_display} ↗" }
                             }
                         }
@@ -138,7 +137,7 @@ fn Terminal(typed: Signal<String>) -> Element {
                     }
                 }
                 div { class: "term-output",
-                    span { class: "mono text-muted", "connecting..." }
+                    span { class: "mono text-muted", "connecting…" }
                     span { class: "mono text-accent ml-3", "ok" }
                 }
             }
@@ -146,31 +145,49 @@ fn Terminal(typed: Signal<String>) -> Element {
     }
 }
 
-/// Renders the button that copies the email address and shows `copied_label` for a moment
-/// afterwards.
+/// How long the outcome of a copy stays on the button before it reads "copy" again.
+#[cfg(feature = "web")]
+const COPY_FEEDBACK_MS: u32 = 2400;
+
+/// Renders the button that copies the email address and reports, for a moment afterwards,
+/// whether the copy worked: `idle` is its resting label, `copied` and `failed` the two outcomes.
+///
+/// The label is a polite live region, so a screen reader announces the outcome too.
+// The clipboard can refuse: no permission, an insecure context, a browser without the API. The
+// outcome is read from the promise rather than assumed, so a refusal says so instead of claiming
+// the address was copied.
 #[component]
-fn CopyEmailButton(copy_label: String, copied_label: String) -> Element {
-    let mut copied = use_signal(|| false);
-    let label = if copied() { copied_label } else { copy_label };
+fn CopyEmailButton(idle: String, copied: String, failed: String) -> Element {
+    // The outcome of the last copy while it is on show: `None` at rest, then whether it worked.
+    let outcome = use_signal(|| None::<bool>);
+    let label = match outcome() {
+        None => idle,
+        Some(true) => copied,
+        Some(false) => failed,
+    };
     rsx! {
         button {
+            r#type: "button",
             class: "btn-accent",
             onclick: move |_| {
-                copied.set(true);
                 #[cfg(feature = "web")]
                 {
-                    if let Some(win) = web_sys::window() {
-                        let _ = win.navigator().clipboard().write_text(CONFIG.email);
-                    }
-                    // Revert the "copied" label after a beat.
-                    let mut copied = copied;
+                    let mut outcome = outcome;
                     wasm_bindgen_futures::spawn_local(async move {
-                        gloo_timers::future::TimeoutFuture::new(1600).await;
-                        copied.set(false);
+                        let worked = match web_sys::window() {
+                            Some(win) => {
+                                let promise = win.navigator().clipboard().write_text(CONFIG.email);
+                                wasm_bindgen_futures::JsFuture::from(promise).await.is_ok()
+                            }
+                            None => false,
+                        };
+                        outcome.set(Some(worked));
+                        gloo_timers::future::TimeoutFuture::new(COPY_FEEDBACK_MS).await;
+                        outcome.set(None);
                     });
                 }
             },
-            span { class: "mono", "{label}" }
+            span { class: "mono", "aria-live": "polite", "{label}" }
         }
     }
 }
@@ -301,11 +318,7 @@ mod tests {
     #[test]
     fn shows_the_bare_host_of_the_site_url() {
         let html = render("en", || rsx! { Contact {} });
-        let host = CONFIG
-            .url
-            .trim_start_matches("https://")
-            .trim_start_matches("http://");
-        assert!(html.contains(&format!("{host} ↗")));
+        assert!(html.contains(&format!("{} ↗", display_url(CONFIG.url))));
     }
 
     #[test]

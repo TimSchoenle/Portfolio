@@ -67,6 +67,29 @@ pub fn document_title(role: &str) -> String {
     format!("{}{TITLE_SEPARATOR}{role}", CONFIG.full_name)
 }
 
+/// Returns `url` as a reader sees it in a link label: without the scheme, a leading `www.` or a
+/// trailing `/`.
+///
+/// The website, the resume and the social card all label links with it, so the same address reads
+/// the same everywhere.
+///
+/// ```
+/// # use portfolio_data::display_url;
+/// assert_eq!(display_url("https://www.example.com/x/"), "example.com/x");
+/// assert_eq!(display_url("http://example.com"), "example.com");
+/// ```
+#[must_use]
+pub fn display_url(url: &str) -> &str {
+    let without_scheme = url
+        .strip_prefix("https://")
+        .or_else(|| url.strip_prefix("http://"))
+        .unwrap_or(url);
+    without_scheme
+        .strip_prefix("www.")
+        .unwrap_or(without_scheme)
+        .trim_end_matches('/')
+}
+
 /// Who the site is about, and every address that identifies them.
 ///
 /// The only value is [`CONFIG`]. Everything that names the person behind the site reads it: the
