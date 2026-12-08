@@ -1,5 +1,32 @@
 # Changelog
 
+## [3.3.0](https://github.com/TimSchoenle/Portfolio/compare/v3.2.5...v3.3.0) (2026-12-08)
+
+
+### Features
+
+* prune unnecessary cargo-deny skip entries automatically ([#1428](https://github.com/TimSchoenle/Portfolio/issues/1428)) ([3c8a7e6](https://github.com/TimSchoenle/Portfolio/commit/3c8a7e67e78d1d26cf4aaa5dd175dec31641a121))
+* **web:** localize the page head and add ProfilePage structured data ([#1441](https://github.com/TimSchoenle/Portfolio/issues/1441)) ([340604e](https://github.com/TimSchoenle/Portfolio/commit/340604e32175aa545b81b714dc11e02ef9d9e1f0))
+
+
+### Bug Fixes
+
+* scope client tasks, harden serve exit, and correct config edge cases ([#1445](https://github.com/TimSchoenle/Portfolio/issues/1445)) ([7cd22a2](https://github.com/TimSchoenle/Portfolio/commit/7cd22a26cf7f460280fbfe20f56586571ddc3239))
+* **web:** accessibility and guideline fixes, de-duplicate shared code ([#1438](https://github.com/TimSchoenle/Portfolio/issues/1438)) ([51ddbdf](https://github.com/TimSchoenle/Portfolio/commit/51ddbdf08f6a110df60796ea40a5912524122949))
+* **web:** anchor sections by slug and wrap the email after the at sign ([#1440](https://github.com/TimSchoenle/Portfolio/issues/1440)) ([2e345be](https://github.com/TimSchoenle/Portfolio/commit/2e345bec7cc71e670080946eafcaf00adffb4ff6))
+* **web:** correctness fixes from the site analysis ([#1439](https://github.com/TimSchoenle/Portfolio/issues/1439)) ([273f040](https://github.com/TimSchoenle/Portfolio/commit/273f0400b4f679b0878005a70ef3e4d1ebb769c4))
+* **web:** publish the resumes under ASCII file names ([#1442](https://github.com/TimSchoenle/Portfolio/issues/1442)) ([d9cb356](https://github.com/TimSchoenle/Portfolio/commit/d9cb3564f851553ead7e5854d816cff043889080))
+
+
+### Dependencies
+
+* **deps:** update fontsource monorepo to v5.3.1 ([#1446](https://github.com/TimSchoenle/Portfolio/issues/1446)) ([c6b89c3](https://github.com/TimSchoenle/Portfolio/commit/c6b89c30045218cef98ee05da140dd834e95f582))
+* **deps:** update rust crate http to v1.6.0 ([#1430](https://github.com/TimSchoenle/Portfolio/issues/1430)) ([d6ebe5a](https://github.com/TimSchoenle/Portfolio/commit/d6ebe5aa479c69e87aeb7c92db1c68ee3409abd8))
+* **deps:** update rust crate jsonschema to 0.64 ([#1426](https://github.com/TimSchoenle/Portfolio/issues/1426)) ([0df2192](https://github.com/TimSchoenle/Portfolio/commit/0df219261008dce91d75ddd50c40876b5e6b7e7b))
+* **deps:** update rust crate serde_json to v1.0.157 [security] ([#1436](https://github.com/TimSchoenle/Portfolio/issues/1436)) ([5c436f3](https://github.com/TimSchoenle/Portfolio/commit/5c436f38bdaa4704e7d01786cae1f2f23e4a8216))
+* **deps:** update rust crate sha2 to v0.11.3 ([#1425](https://github.com/TimSchoenle/Portfolio/issues/1425)) ([e5e025a](https://github.com/TimSchoenle/Portfolio/commit/e5e025ad0ffaf94d446fcf9f6a428acccc360040))
+* **deps:** update rust:1.100-slim docker digest to 391b75c ([#1422](https://github.com/TimSchoenle/Portfolio/issues/1422)) ([d9608b1](https://github.com/TimSchoenle/Portfolio/commit/d9608b1343c66489735989de0f8d173ba7b8bb4e))
+
 ## [3.2.5](https://github.com/TimSchoenle/Portfolio/compare/v3.2.4...v3.2.5) (2026-11-30)
 
 
