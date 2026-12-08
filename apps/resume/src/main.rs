@@ -1,8 +1,8 @@
 //! Generates localized, single-page resume PDFs from the shared portfolio data.
 //!
 //! Output (into `<out-dir>`, default `dist`):
-//!   resume/Tim-Schönle-Resume.pdf      (en)
-//!   resume/Tim-Schönle-Lebenslauf.pdf  (de)
+//!   resume/Tim-Schoenle-Resume.pdf      (en)
+//!   resume/Tim-Schoenle-Lebenslauf.pdf  (de)
 //!   resume-fingerprint.json            (SHA-256 per file, shown on the contact card)
 //!   og-image.png                       (1200×630 social card, see [`og_image`])
 //!   icon-192.png, icon-512.png         (web manifest icons, see [`icons`])

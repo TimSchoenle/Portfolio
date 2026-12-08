@@ -51,5 +51,6 @@ pub(super) const EMBEDDED: EmbeddedAssets = EmbeddedAssets {
     favicon_ico: include_bytes!(concat!(env!("OUT_DIR"), "/favicon.ico")),
     fonts: FONTS,
     resumes: &RESUMES,
+    retired_resumes: &portfolio_data::RETIRED_RESUME_FILES,
     app_icons: &APP_ICON_FILES,
 };

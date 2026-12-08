@@ -18,7 +18,7 @@ use axum::{
     Router,
     extract::Path,
     http::{HeaderMap, HeaderValue, StatusCode, header},
-    response::{IntoResponse, Response},
+    response::{IntoResponse, Redirect, Response},
     routing::get,
 };
 use portfolio_data::{FAVICON_ICO_FILE, OG_IMAGE_FILE};
@@ -45,6 +45,9 @@ pub struct EmbeddedAssets {
     ///
     /// An entry is empty when the resume generator has not run.
     pub resumes: &'static [NamedFile],
+    /// Resume names no longer published, as `(retired name, current name)`, each answered with a
+    /// permanent redirect to `/resume/` plus its current name.
+    pub retired_resumes: &'static [(&'static str, &'static str)],
     /// The web manifest's raster icons, each served at `/` plus its name.
     ///
     /// An entry is empty when the resume generator has not run.
@@ -149,6 +152,7 @@ pub fn router(assets: &EmbeddedAssets) -> Router {
 
     let fonts = directory(assets.fonts, "font/woff2");
     let resumes = directory(assets.resumes, "application/pdf");
+    let retired_resumes = assets.retired_resumes;
     router
         .route(
             "/fonts/{file}",
@@ -159,7 +163,18 @@ pub fn router(assets: &EmbeddedAssets) -> Router {
         .route(
             "/resume/{file}",
             get(move |Path(file): Path<String>, headers: HeaderMap| {
-                ready(serve_named(&resumes, &file, &headers))
+                // `Path` has already percent-decoded the name, so a retired non-ASCII name matches
+                // however the link spelled it.
+                let retired = retired_resumes
+                    .iter()
+                    .find(|(retired, _)| *retired == file)
+                    .map(|&(_, current)| current);
+                ready(match retired {
+                    Some(current) => {
+                        Redirect::permanent(&format!("/resume/{current}")).into_response()
+                    }
+                    None => serve_named(&resumes, &file, &headers),
+                })
             }),
         )
 }
@@ -212,6 +227,7 @@ mod tests {
             ("jetbrains-mono-latin-400-normal.woff2", b"wOF2 mono"),
         ],
         resumes: &[("Resume.pdf", b"%PDF"), ("Lebenslauf.pdf", b"")],
+        retired_resumes: &[("Résumé.pdf", "Resume.pdf")],
         app_icons: &[("icon-192.png", b"\x89PNG")],
     };
 
@@ -317,6 +333,15 @@ mod tests {
         );
         assert_eq!(status("/resume/Resume.pdf").await, StatusCode::OK);
         assert_eq!(status("/icon-192.png").await, StatusCode::OK);
+    }
+
+    /// A link to a retired name, percent-encoded the way a browser sends it, lands on the current
+    /// file.
+    #[tokio::test]
+    async fn a_retired_resume_name_redirects_permanently() {
+        let response = get("/resume/R%C3%A9sum%C3%A9.pdf", None).await;
+        assert_eq!(response.status(), StatusCode::PERMANENT_REDIRECT);
+        assert_eq!(response.headers()[header::LOCATION], "/resume/Resume.pdf");
     }
 
     #[tokio::test]
