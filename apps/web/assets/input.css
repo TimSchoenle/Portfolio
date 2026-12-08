@@ -106,7 +106,6 @@ a, button, summary { touch-action: manipulation; -webkit-tap-highlight-color: tr
 
 /* ============ SITE LAYOUT ============ */
 .site { position: relative; min-height: 100vh; }
-.site-content:focus { outline: none; }
 /* Off screen until focused, then over the masthead's left edge. */
 .skip-link {
   position: absolute; top: 12px; left: 12px; z-index: 200;

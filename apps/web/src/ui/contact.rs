@@ -180,7 +180,13 @@ fn CopyEmailButton(idle: String, copied: String, failed: String) -> Element {
                     attempts.set(attempt);
                     let attempts = attempts.clone();
                     wasm_bindgen_futures::spawn_local(async move {
-                        outcome.set(Some(copy_email().await));
+                        // Clipboard writes need not settle in click order, so a result or a
+                        // timer from an earlier click must not replace a later one's.
+                        let worked = copy_email().await;
+                        if attempts.get() != attempt {
+                            return;
+                        }
+                        outcome.set(Some(worked));
                         gloo_timers::future::TimeoutFuture::new(COPY_FEEDBACK_MS).await;
                         if attempts.get() == attempt {
                             outcome.set(None);
