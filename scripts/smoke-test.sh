@@ -228,7 +228,9 @@ expect_header / permissions-policy 'camera=(), microphone=(), geolocation=(), br
 # Every inline script on the page is admitted by a hash, and none by 'unsafe-inline'.
 page_csp=$(header_of / content-security-policy)
 page_html=$(curl -fsS "$base/" || true)
-inline_scripts=$(grep -oF '<script>' <<<"$page_html" | wc -l | tr -d ' ')
+# Every `<script>` without `src` counts, whatever its type: the scanner hashes the JSON-LD data
+# block too, though no browser executes it.
+inline_scripts=$(grep -oE '<script[^>]*>' <<<"$page_html" | grep -vc 'src=' || true)
 page_hashes=$(grep -oF "'sha256-" <<<"$page_csp" | wc -l | tr -d ' ')
 if [ "$inline_scripts" -gt 0 ] && [ "$page_hashes" = "$inline_scripts" ]; then
   echo "ok: all $inline_scripts inline scripts on / are covered by a hash"
