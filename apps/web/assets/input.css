@@ -523,7 +523,11 @@ a, button, summary { touch-action: manipulation; -webkit-tap-highlight-color: tr
   padding: 24px 0;
 }
 .email-prefix { font-family: "JetBrains Mono", monospace; }
-.email-link { color: var(--fg); border-bottom: 3px solid transparent; transition: border-color 0.2s ease; word-break: break-all; }
+.email-link { color: var(--fg); border-bottom: 3px solid transparent; transition: border-color 0.2s ease; }
+/* Each half is unbreakable, so the address wraps after the `@` or not at all. The longer half
+   still fits a 320px viewport at the 30px minimum size the override under "Yew implementation
+   additions" sets. */
+.email-part { white-space: nowrap; }
 .email-link:hover { border-color: var(--accent); color: var(--accent); }
 
 .contact-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }

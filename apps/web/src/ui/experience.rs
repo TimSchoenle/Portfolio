@@ -10,7 +10,7 @@ use crate::clock::{current_month, current_year};
 use crate::i18n::use_t;
 use crate::sections::{section_id, section_label};
 use crate::ui::reveal::Reveal;
-use crate::ui::section_header::SectionHeader;
+use crate::ui::section_header::{LegacyAnchor, SectionHeader};
 
 /// Returns how many months a role lasted, counting both its first and last month.
 ///
@@ -59,6 +59,7 @@ pub fn Experience() -> Element {
 
     rsx! {
         section { id: section_id("experience"), class: "sec",
+            LegacyAnchor { slug: "experience" }
             Reveal {
                 SectionHeader {
                     num: section_label("experience"),
@@ -176,6 +177,7 @@ mod tests {
         #[test]
         fn collapsed_bodies_are_inert_and_the_open_one_is_not() {
             let html = render("en", || rsx! { Experience {} });
+            crate::ui::section_header::assert_section_anchors(&html, "experience");
             let entries = experiences_sorted().len();
             assert_eq!(html.matches(r#"class="experience-body open""#).count(), 1);
             assert_eq!(html.matches(" inert").count(), entries - 1, "{html}");

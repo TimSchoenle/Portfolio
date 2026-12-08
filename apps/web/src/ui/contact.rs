@@ -13,7 +13,7 @@ use crate::i18n::use_i18n;
 use crate::sections::{section_id, section_label};
 use crate::ui::external_link::ExternalLink;
 use crate::ui::reveal::Reveal;
-use crate::ui::section_header::SectionHeader;
+use crate::ui::section_header::{LegacyAnchor, SectionHeader};
 
 /// Renders the contact section, linking the resume for the language currently selected.
 #[component]
@@ -32,6 +32,7 @@ pub fn Contact() -> Element {
     });
 
     let mailto = format!("mailto:{}", CONFIG.email);
+    let (local, domain) = email_halves(CONFIG.email);
     let url_display = display_url(CONFIG.url);
 
     // The typed-in `ssh` command. Rendered in full on the server / no-JS view
@@ -59,6 +60,7 @@ pub fn Contact() -> Element {
                 #[cfg(not(feature = "web"))]
                 let _ = e;
             },
+            LegacyAnchor { slug: "contact" }
             Reveal {
                 SectionHeader {
                     num: section_label("contact"),
@@ -77,7 +79,13 @@ pub fn Contact() -> Element {
                     Reveal { delay: 200,
                         div { class: "contact-email-display",
                             span { class: "email-prefix text-accent", ">_" }
-                            a { href: "{mailto}", class: "email-link", "{CONFIG.email}" }
+                            // Wraps after the `@` when it has to, not inside a word: each half is
+                            // unbreakable and the `wbr` is the one break between them.
+                            a { href: "{mailto}", class: "email-link",
+                                span { class: "email-part", "{local}" }
+                                wbr {}
+                                span { class: "email-part", "{domain}" }
+                            }
                         }
                     }
 
@@ -196,6 +204,16 @@ fn CopyEmailButton(idle: String, copied: String, failed: String) -> Element {
             },
             span { class: "mono", "aria-live": "polite", "{label}" }
         }
+    }
+}
+
+/// Splits an address into the part up to and including the `@` and the domain after it.
+///
+/// An address without an `@` is one half, with an empty domain.
+fn email_halves(email: &str) -> (&str, &str) {
+    match email.find('@') {
+        Some(at) => email.split_at(at + 1),
+        None => (email, ""),
     }
 }
 
@@ -324,6 +342,26 @@ fn use_type_in(typed: Signal<String>, section_el: Signal<Option<web_sys::Element
 mod tests {
     use super::*;
     use crate::ui::test_render::{render, text};
+
+    #[test]
+    fn the_address_splits_after_the_at_sign() {
+        assert_eq!(
+            email_halves("contact@tim-schoenle.de"),
+            ("contact@", "tim-schoenle.de")
+        );
+        assert_eq!(email_halves("no-at-sign"), ("no-at-sign", ""));
+    }
+
+    /// The split is markup only: the link reads, and copies, as the whole address.
+    #[test]
+    fn the_displayed_address_wraps_only_after_the_at_sign() {
+        let html = render("en", || rsx! { Contact {} });
+        crate::ui::section_header::assert_section_anchors(&html, "contact");
+        let (local, domain) = email_halves(CONFIG.email);
+        assert!(html.contains(&format!(
+            r#"<span class="email-part">{local}</span><wbr/><span class="email-part">{domain}</span>"#
+        )), "{html}");
+    }
 
     #[test]
     fn the_copy_button_names_each_outcome() {

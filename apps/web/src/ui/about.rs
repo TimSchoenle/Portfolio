@@ -5,7 +5,7 @@ use dioxus::prelude::*;
 use crate::i18n::use_t;
 use crate::sections::{section_id, section_label};
 use crate::ui::reveal::Reveal;
-use crate::ui::section_header::SectionHeader;
+use crate::ui::section_header::{LegacyAnchor, SectionHeader};
 
 /// Renders the about section from the translation context.
 #[component]
@@ -14,6 +14,7 @@ pub fn About() -> Element {
 
     rsx! {
         section { id: section_id("about"), class: "sec",
+            LegacyAnchor { slug: "about" }
             Reveal {
                 SectionHeader {
                     num: section_label("about"),
@@ -53,5 +54,17 @@ pub fn About() -> Element {
                 }
             }
         }
+    }
+}
+
+#[cfg(all(test, feature = "server"))]
+mod tests {
+    use super::*;
+    use crate::ui::test_render::render;
+
+    #[test]
+    fn the_section_is_reachable_by_its_slug_and_its_old_number() {
+        let html = render("en", || rsx! { About {} });
+        crate::ui::section_header::assert_section_anchors(&html, "about");
     }
 }

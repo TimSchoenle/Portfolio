@@ -116,7 +116,7 @@ fn Shell() -> Element {
         // navigations, so it re-runs whenever the route changes.
         //
         // Not on the first run, which is hydration rather than a navigation: the
-        // browser has already placed the page where the URL asked — a `#s4`
+        // browser has already placed the page where the URL asked — a `#experience`
         // deep link, or the position restored after a reload — and resetting it
         // would throw that away.
         let router = router();

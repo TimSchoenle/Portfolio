@@ -37,7 +37,59 @@ pub fn section_label(slug: &str) -> String {
     format!("§ {} — {slug}", section_num(slug))
 }
 
-/// Returns the DOM anchor id for a section, such as `"s1"` for `"about"`.
+/// Returns the DOM anchor id for a section, its slug, such as `"about"`.
+///
+/// A slug reads as what it links to in a shared URL (`/#experience`), and it does not move when a
+/// section is inserted before it.
 pub fn section_id(slug: &str) -> String {
-    format!("s{}", section_index(slug))
+    slug.to_owned()
+}
+
+/// Returns the numbered anchor id a section had before ids became slugs, such as `"s1"` for
+/// `"about"`.
+///
+/// Links shared before the change still carry these, so every section keeps one as an empty
+/// marker. They are frozen at the order the sections had then: the number is not recomputed when
+/// [`SECTIONS`] changes.
+pub fn legacy_section_id(slug: &str) -> Option<&'static str> {
+    LEGACY_IDS
+        .iter()
+        .find(|(known, _)| *known == slug)
+        .map(|&(_, id)| id)
+}
+
+/// The numbered ids of the sections that had one, as `(section slug, id)`.
+pub(crate) const LEGACY_IDS: [(&str, &str); 5] = [
+    ("about", "s1"),
+    ("stack", "s2"),
+    ("work", "s3"),
+    ("experience", "s4"),
+    ("contact", "s5"),
+];
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use super::{LEGACY_IDS, SECTIONS, legacy_section_id, section_id};
+
+    /// A renamed slug would leave its marker unrendered and its old links dead, and a legacy id
+    /// equal to a current one would put two targets on the page.
+    #[test]
+    fn every_legacy_id_belongs_to_a_section_and_collides_with_nothing() {
+        let current: HashSet<_> = SECTIONS.iter().map(|(slug, _)| section_id(slug)).collect();
+        let mut seen = HashSet::new();
+        for (slug, id) in LEGACY_IDS {
+            assert!(SECTIONS.iter().any(|(known, _)| *known == slug), "{slug}");
+            assert_eq!(legacy_section_id(slug), Some(id));
+            assert!(seen.insert(id), "{id} is used twice");
+            assert!(!current.contains(id), "{id} is also a current id");
+        }
+    }
+
+    /// A section added after the change has no numbered id to keep.
+    #[test]
+    fn a_section_without_a_past_has_no_legacy_id() {
+        assert_eq!(legacy_section_id("identity"), None);
+    }
 }
