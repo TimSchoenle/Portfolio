@@ -190,7 +190,7 @@ impl PageMemo {
 /// the `<html lang>`, the cookie and the HTML always agree. A response is a document when its
 /// `Content-Type` is `text/html`, so the 404 page is finished too. Requests that are not `GET`,
 /// such as server-function calls, pass straight through, except that a `HEAD` response loses the
-/// renderer's freshness headers as a finished page does (see [`drop_renderer_freshness`]).
+/// renderer's `Age` and `Cache-Control` as a finished page does.
 ///
 /// A document body that cannot be read or exceeds 4 MiB is answered with `500`; one that is not
 /// UTF-8 is served unmodified, without a document policy.
