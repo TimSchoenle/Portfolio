@@ -67,6 +67,29 @@ pub fn document_title(role: &str) -> String {
     format!("{}{TITLE_SEPARATOR}{role}", CONFIG.full_name)
 }
 
+/// Returns `url` as a reader sees it in a link label: without the scheme, a leading `www.` or a
+/// trailing `/`.
+///
+/// The website, the resume and the social card all label links with it, so the same address reads
+/// the same everywhere.
+///
+/// ```
+/// # use portfolio_data::display_url;
+/// assert_eq!(display_url("https://www.example.com/x/"), "example.com/x");
+/// assert_eq!(display_url("http://example.com"), "example.com");
+/// ```
+#[must_use]
+pub fn display_url(url: &str) -> &str {
+    let without_scheme = url
+        .strip_prefix("https://")
+        .or_else(|| url.strip_prefix("http://"))
+        .unwrap_or(url);
+    without_scheme
+        .strip_prefix("www.")
+        .unwrap_or(without_scheme)
+        .trim_end_matches('/')
+}
+
 /// Who the site is about, and every address that identifies them.
 ///
 /// The only value is [`CONFIG`]. Everything that names the person behind the site reads it: the
@@ -168,3 +191,25 @@ pub const CONFIG: Config = Config {
     ],
     blacklisted_repos: &["TimSchoenle", "actions-testing"],
 };
+
+#[cfg(test)]
+mod tests {
+    use super::display_url;
+
+    #[test]
+    fn a_link_label_drops_the_scheme_a_leading_www_and_a_trailing_slash() {
+        assert_eq!(display_url("https://www.example.com/x/"), "example.com/x");
+        assert_eq!(display_url("http://example.com"), "example.com");
+        assert_eq!(display_url("example.com/"), "example.com");
+    }
+
+    /// Only a prefix counts: `www` inside a host and `https://` later in a path stay.
+    #[test]
+    fn a_link_label_keeps_what_only_looks_like_a_prefix() {
+        assert_eq!(display_url("https://wwwexample.com"), "wwwexample.com");
+        assert_eq!(
+            display_url("https://example.com/https://x"),
+            "example.com/https://x"
+        );
+    }
+}

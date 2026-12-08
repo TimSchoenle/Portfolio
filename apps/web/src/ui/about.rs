@@ -2,7 +2,7 @@
 
 use dioxus::prelude::*;
 
-use crate::i18n::use_i18n;
+use crate::i18n::use_t;
 use crate::sections::{section_id, section_label};
 use crate::ui::reveal::Reveal;
 use crate::ui::section_header::SectionHeader;
@@ -10,8 +10,7 @@ use crate::ui::section_header::SectionHeader;
 /// Renders the about section from the translation context.
 #[component]
 pub fn About() -> Element {
-    let i18n = use_i18n().i18n;
-    let t = move |k: &str| i18n.read().t(k);
+    let t = use_t();
 
     rsx! {
         section { id: section_id("about"), class: "sec",

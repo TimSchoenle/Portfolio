@@ -33,7 +33,8 @@
   --bg-elev: #0f131d;
   --bg-card: #0d1119;
   --fg: #e8ecf2;
-  --muted: #6b7689;
+  /* 5:1 on --bg and on --bg-elev: the mono labels are 10.5px, below WCAG AA's large-text size. */
+  --muted: #7a8599;
   --line: rgba(232, 236, 242, 0.06);
   --line-strong: rgba(232, 236, 242, 0.14);
   --accent: oklch(0.74 0.17 240);
@@ -53,16 +54,40 @@ html, body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
-html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+html { scroll-behavior: smooth; scroll-padding-top: 72px; color-scheme: dark; }
 a { color: inherit; text-decoration: none; }
 button { font-family: inherit; background: none; border: none; color: inherit; cursor: pointer; padding: 0; }
+a, button, summary { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
+/* Outlined controls: a hairline border that turns accent on hover. Declared ahead of each
+   control's own rule, which only adds what sets it apart. */
+.cmdk-trigger, .lang-toggle, .filter-chip, .slider-btn, .btn-outline, .resume-info-btn {
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+.cmdk-trigger:hover, .lang-toggle:hover, .slider-btn:hover:not(:disabled), .btn-outline:hover,
+.resume-info-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* Floating panels: the command palette and the fingerprint popup. */
+.cmdk-modal, .fp-popup {
+  background: var(--bg-elev);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+}
+
+/* Small mono labels: repository topics and an experience entry's technologies. */
+.tag { padding: 3px 9px; border: 1px solid var(--line-strong); font-family: "JetBrains Mono", monospace; font-size: 10.5px; color: var(--muted); border-radius: 2px; }
 
 ::selection { background: var(--accent); color: var(--bg); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 @media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  /* One near-instant run, not an infinite one: a looping animation at 0.01ms flickers. */
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }
@@ -81,6 +106,15 @@ button { font-family: inherit; background: none; border: none; color: inherit; c
 
 /* ============ SITE LAYOUT ============ */
 .site { position: relative; min-height: 100vh; }
+/* Off screen until focused, then over the masthead's left edge. */
+.skip-link {
+  position: absolute; top: 12px; left: 12px; z-index: 200;
+  padding: 8px 14px; border-radius: 3px;
+  background: var(--accent); color: var(--bg);
+  font-family: "JetBrains Mono", monospace; font-size: 12px;
+  transform: translateY(-200%);
+}
+.skip-link:focus-visible { transform: none; }
 .main-container {
   max-width: var(--max-w);
   margin: 0 auto;
@@ -124,15 +158,13 @@ button { font-family: inherit; background: none; border: none; color: inherit; c
 .masthead-nav a:hover span:last-child { color: var(--accent) !important; }
 .cmdk-trigger, .lang-toggle {
   padding: 8px 14px;
-  border: 1px solid var(--line-strong);
-  border-radius: 3px;
   display: flex; align-items: center; gap: 0;
   font-family: "JetBrains Mono", monospace;
   font-size: 11px;
   color: var(--fg);
-  transition: border-color 0.15s ease, color 0.15s ease;
 }
-.cmdk-trigger:hover, .lang-toggle:hover { border-color: var(--accent); color: var(--accent); }
+/* No keyboard to press the shortcut on a touch screen. */
+@media (pointer: coarse) { .cmdk-key { display: none; } .cmdk-key + .ml-2 { margin-left: 0; } }
 .lang-on { color: var(--fg); }
 .lang-off { color: var(--muted); }
 
@@ -218,7 +250,7 @@ button { font-family: inherit; background: none; border: none; color: inherit; c
 
 .hero-tagline { margin-top: 72px; display: grid; grid-template-columns: var(--col-label-w) 1fr; gap: var(--grid-gap); align-items: end; }
 .tagline-body { max-width: 720px; }
-.tagline-main { font-size: clamp(22px, 2.4vw, 30px); font-weight: 500; letter-spacing: -0.015em; margin: 0; color: var(--fg); line-height: 1.3; }
+.tagline-main { font-size: clamp(22px, 2.4vw, 30px); font-weight: 500; letter-spacing: -0.015em; margin: 0; color: var(--fg); line-height: 1.3; text-wrap: balance; }
 .tagline-sub { font-size: clamp(16px, 1.3vw, 18px); color: var(--muted); margin: 10px 0 0; }
 
 .scroll-cue {
@@ -289,7 +321,7 @@ button { font-family: inherit; background: none; border: none; color: inherit; c
 /* ============ SECTIONS ============ */
 .sec { padding: 60px 0; }
 .section-header { border-top: 1px solid var(--line-strong); padding-top: 24px; padding-bottom: 32px; }
-.section-title { font-size: clamp(32px, 4vw, 52px); font-weight: 700; letter-spacing: -0.03em; margin: 8px 0 0; line-height: 1; overflow-wrap: break-word; hyphens: auto; }
+.section-title { font-size: clamp(32px, 4vw, 52px); font-weight: 700; letter-spacing: -0.03em; margin: 8px 0 0; line-height: 1; overflow-wrap: break-word; hyphens: auto; text-wrap: balance; }
 .section-intro { font-size: clamp(17px, 1.5vw, 20px); color: var(--muted); padding-top: 36px; max-width: 620px; }
 
 /* ============ ABOUT ============ */
@@ -308,10 +340,7 @@ button { font-family: inherit; background: none; border: none; color: inherit; c
 .filter-controls { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .filter-chip {
   padding: 6px 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: 3px;
   color: var(--muted);
-  transition: all 0.15s ease;
   font-family: inherit;
 }
 .filter-chip:hover { color: var(--fg); border-color: var(--fg); }
@@ -336,7 +365,7 @@ button { font-family: inherit; background: none; border: none; color: inherit; c
 
 .radar-wrap { max-width: 460px; margin: 0; }
 .radar-svg { display: block; }
-.radar-sweep-g { animation: sweep 5s linear infinite; transform-origin: center; }
+.radar-sweep-g { animation: sweep 5s linear infinite; }
 @keyframes sweep { from { transform: rotate(0); } to { transform: rotate(360deg); } }
 
 .stack-list { display: flex; flex-direction: column; gap: 22px; }
@@ -361,7 +390,7 @@ button { font-family: inherit; background: none; border: none; color: inherit; c
 /* ============ WORK ============ */
 .stats-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); margin-bottom: 32px; }
 .stat-cell { padding: 18px 20px; background: var(--bg); }
-.stat-value { font-family: "JetBrains Mono", monospace; font-size: clamp(28px, 3vw, 40px); font-weight: 700; margin-top: 6px; color: var(--fg); letter-spacing: -0.02em; }
+.stat-value { font-family: "JetBrains Mono", monospace; font-size: clamp(28px, 3vw, 40px); font-weight: 700; margin-top: 6px; color: var(--fg); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 
 .work-filter { display: flex; align-items: center; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
 
@@ -380,7 +409,6 @@ button { font-family: inherit; background: none; border: none; color: inherit; c
 .project-card:hover::before { transform: scaleX(1); }
 
 .project-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
-.project-tag { padding: 3px 9px; border: 1px solid var(--line-strong); font-family: "JetBrains Mono", monospace; font-size: 10.5px; color: var(--muted); border-radius: 2px; }
 
 .lang-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
 
@@ -400,11 +428,10 @@ button { font-family: inherit; background: none; border: none; color: inherit; c
 
 .slider-nav { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 24px; }
 .slider-btn {
-  width: 40px; height: 40px; border: 1px solid var(--line-strong); border-radius: 3px;
+  width: 40px; height: 40px;
   display: flex; align-items: center; justify-content: center; color: var(--fg);
-  font-family: "JetBrains Mono", monospace; font-size: 16px; transition: all 0.15s ease;
+  font-family: "JetBrains Mono", monospace; font-size: 16px;
 }
-.slider-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .slider-btn:disabled { opacity: 0.3; cursor: not-allowed; }
 .slider-dots { display: flex; align-items: center; gap: 8px; }
 .slider-dot { width: 8px; height: 8px; padding: 0; border: none; border-radius: 50%; background: var(--line-strong); cursor: pointer; transition: background 0.15s ease, transform 0.15s ease; }
@@ -431,7 +458,7 @@ button { font-family: inherit; background: none; border: none; color: inherit; c
 }
 .experience-head:hover { padding-left: 8px; }
 .experience-row.open .experience-head { padding-left: 8px; }
-.exp-period { display: flex; flex-direction: column; }
+.exp-period { display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
 .exp-role { font-size: clamp(18px, 1.6vw, 22px); font-weight: 600; letter-spacing: -0.015em; }
 .exp-sub { margin-top: 4px; }
 .exp-indicator { padding-top: 6px; }
@@ -441,13 +468,21 @@ button { font-family: inherit; background: none; border: none; color: inherit; c
 .exp-icon span:nth-child(2) { top: 0; left: 6px; width: 2px; height: 14px; transition: transform 0.25s ease; }
 .exp-icon.open span:nth-child(2) { transform: scaleY(0); }
 
-.experience-body { overflow: hidden; transition: max-height 0.4s cubic-bezier(.2,.8,.2,1); }
-.experience-body-inner { padding: 0 0 24px; display: grid; grid-template-columns: 120px 1fr 160px; gap: 20px; }
-.exp-bullets { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; grid-column: 2; }
+/* Collapsed by a 0fr row rather than a max-height, so an entry of any length opens to its own
+   height instead of a guessed cap. */
+.experience-body {
+  display: grid; grid-template-rows: 0fr; overflow: hidden;
+  transition: grid-template-rows 0.4s cubic-bezier(.2,.8,.2,1);
+}
+.experience-body.open { grid-template-rows: 1fr; }
+/* No padding on the row's item: padding is part of its minimum height, so it would hold the 0fr
+   row open and show the first line of a collapsed entry. The 24px below an entry is its
+   children's bottom margin instead. */
+.experience-body-inner { min-height: 0; display: grid; grid-template-columns: 120px 1fr 160px; gap: 20px; }
+.exp-bullets { margin: 0 0 24px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; grid-column: 2; }
 .exp-bullets li { font-size: 15px; color: var(--fg); line-height: 1.55; padding-left: 24px; position: relative; }
 .bullet-arrow { position: absolute; left: 0; color: var(--accent); font-family: "JetBrains Mono", monospace; }
-.exp-tech { display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; }
-.tech-tag { padding: 3px 9px; border: 1px solid var(--line-strong); font-family: "JetBrains Mono", monospace; font-size: 10.5px; color: var(--muted); border-radius: 2px; }
+.exp-tech { display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; margin-bottom: 24px; }
 
 /* Small viewports: collapse to a single column so the tech/topic tags stack
    *below* the bullet description (full width) instead of being squeezed beside
@@ -457,7 +492,7 @@ button { font-family: inherit; background: none; border: none; color: inherit; c
    Declared after the base rules so it wins on source order at equal specificity. */
 @media (max-width: 820px) {
   .experience-body-inner { grid-template-columns: 1fr; gap: 16px; }
-  .exp-bullets { grid-column: 1; }
+  .exp-bullets { grid-column: 1; margin-bottom: 0; }
   .exp-tech { grid-column: 1; }
   .experience-head { grid-template-columns: 100px 1fr auto; }
 }
@@ -495,11 +530,7 @@ button { font-family: inherit; background: none; border: none; color: inherit; c
   transition: filter 0.15s ease;
 }
 .btn-accent:hover { filter: brightness(1.1); }
-.btn-outline {
-  padding: 12px 20px; border: 1px solid var(--line-strong); border-radius: 3px;
-  transition: all 0.15s ease; display: inline-block;
-}
-.btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+.btn-outline { padding: 12px 20px; display: inline-block; }
 
 /* ============ FOOTER ============ */
 .site-footer { margin-top: 80px; padding: 40px var(--side-pad) 24px; border-top: 1px solid var(--line-strong); max-width: var(--max-w); margin-left: auto; margin-right: auto; }
@@ -521,8 +552,7 @@ button { font-family: inherit; background: none; border: none; color: inherit; c
 }
 @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
 .cmdk-modal {
-  width: 100%; max-width: 560px; border-radius: 6px;
-  background: var(--bg-elev); border: 1px solid var(--line-strong);
+  width: 100%; max-width: 560px;
   box-shadow: 0 30px 80px rgba(0,0,0,0.6);
   overflow: hidden;
   animation: popin 0.2s cubic-bezier(.2,.8,.2,1);
@@ -532,6 +562,8 @@ button { font-family: inherit; background: none; border: none; color: inherit; c
   display: flex; align-items: center; gap: 14px;
   padding: 16px 20px; border-bottom: 1px solid var(--line);
 }
+/* The input drops its own outline; the row's accent rule shows where focus is instead. */
+.cmdk-search:focus-within { border-bottom-color: var(--accent); }
 .cmdk-search input {
   flex: 1; background: transparent; border: none; color: var(--fg);
   font-family: inherit; font-size: 16px; outline: none;
@@ -584,17 +616,15 @@ button { font-family: inherit; background: none; border: none; color: inherit; c
 .resume-btn-group .resume-dl { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .resume-info-btn {
   display: inline-flex; align-items: center; justify-content: center;
-  padding: 0 12px; border: 1px solid var(--line-strong); border-left: none;
-  border-top-right-radius: 3px; border-bottom-right-radius: 3px;
-  color: var(--muted); transition: all 0.15s ease;
+  padding: 0 12px; border-left: none;
+  border-top-left-radius: 0; border-bottom-left-radius: 0;
+  color: var(--muted);
 }
-.resume-info-btn:hover { border-color: var(--accent); color: var(--accent); }
 .resume-info-btn .mono { font-size: 13px; text-transform: none; }
 .fp-popup {
   position: absolute; top: calc(100% + 8px); left: 0; z-index: 50;
   display: flex; flex-direction: column; gap: 4px;
   min-width: 320px; max-width: min(480px, 80vw); padding: 14px 16px;
-  background: var(--bg-elev); border: 1px solid var(--line-strong); border-radius: 6px;
   box-shadow: 0 20px 50px rgba(0,0,0,0.5);
   animation: popin 0.2s cubic-bezier(.2,.8,.2,1);
 }
@@ -614,7 +644,7 @@ button { font-family: inherit; background: none; border: none; color: inherit; c
 .legal-back { color: var(--muted); transition: color 0.15s ease; }
 .legal-back:hover { color: var(--accent); }
 .legal-title,
-.legal-document > h1 { font-size: clamp(32px, 4vw, 52px); font-weight: 700; letter-spacing: -0.03em; margin: 28px 0 8px; line-height: 1; }
+.legal-document > h1 { font-size: clamp(32px, 4vw, 52px); font-weight: 700; letter-spacing: -0.03em; margin: 28px 0 8px; line-height: 1; text-wrap: balance; }
 .legal-meta { display: block; margin: 0; }
 .legal-prose { margin-top: 40px; }
 .legal-prose h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.015em; margin: 40px 0 14px; }

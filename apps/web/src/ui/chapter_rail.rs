@@ -5,18 +5,8 @@
 
 use dioxus::prelude::*;
 
-use crate::i18n::use_i18n;
-use crate::sections::{section_id, section_index};
-
-/// The rail's chapters as `(section slug, i18n key of the name the rail reveals)`.
-const CHAPTERS: [(&str, &str); 6] = [
-    ("identity", "nav.intro"),
-    ("about", "nav.about"),
-    ("stack", "nav.skills"),
-    ("work", "nav.projects"),
-    ("experience", "nav.experience"),
-    ("contact", "nav.contact"),
-];
+use crate::i18n::use_t;
+use crate::sections::{SECTIONS, section_id, section_index};
 
 /// Formats `n` as a lowercase roman numeral, such as `"iv"` for 4.
 fn to_roman(mut n: usize) -> String {
@@ -74,7 +64,7 @@ fn active_chapter() -> usize {
     };
     let viewport = crate::hooks::viewport_height();
     let mut current = 0;
-    for (i, (slug, _)) in CHAPTERS.iter().enumerate() {
+    for (i, (slug, _)) in SECTIONS.iter().enumerate() {
         if let Some(el) = doc.get_element_by_id(&chapter_id(slug))
             && el.get_bounding_client_rect().top() <= viewport * 0.35
         {
@@ -87,8 +77,7 @@ fn active_chapter() -> usize {
 /// Renders the rail, whose dots are plain `#id` anchors that navigate without JavaScript.
 #[component]
 pub fn ChapterRail() -> Element {
-    let i18n = use_i18n().i18n;
-    let t = move |k: &str| i18n.read().t(k);
+    let t = use_t();
     // First chapter active on the server / no-JS; the client tracks the real
     // active section on scroll.
     let active = use_signal(|| 0usize);
@@ -121,7 +110,7 @@ pub fn ChapterRail() -> Element {
     let rail_label = t("nav.sectionNav");
     rsx! {
         nav { class: "chapter-rail", "aria-label": "{rail_label}",
-            {CHAPTERS.iter().enumerate().map(|(i, (slug, key))| {
+            {SECTIONS.iter().enumerate().map(|(i, (slug, key))| {
                 let id = chapter_id(slug);
                 let label = chapter_label(slug);
                 let name = t(key);
@@ -134,5 +123,17 @@ pub fn ChapterRail() -> Element {
                 }
             })}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::chapter_label;
+
+    #[test]
+    fn labels_the_hero_00_and_the_rest_with_roman_numerals() {
+        assert_eq!(chapter_label("identity"), "00");
+        assert_eq!(chapter_label("about"), "i");
+        assert_eq!(chapter_label("contact"), "v");
     }
 }

@@ -77,6 +77,8 @@ pub fn App() -> Element {
         // Stable path served by the server (see server::assets), matching the
         // masthead logo and the web manifest icon.
         document::Link { rel: "icon", r#type: "image/svg+xml", href: "/favicon.svg" }
+        // Served by `server::seo`; without this link no browser ever finds it.
+        document::Link { rel: "manifest", href: "/site.webmanifest" }
 
         SiteHead { lang: default_language.clone() }
 

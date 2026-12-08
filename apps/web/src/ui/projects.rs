@@ -8,8 +8,9 @@ use dioxus::prelude::*;
 use portfolio_data::{CONFIG, Repo, lang_color};
 
 use crate::embedded::repos::ReposState;
-use crate::i18n::use_i18n;
+use crate::i18n::use_t;
 use crate::sections::{section_id, section_label};
+use crate::ui::external_link::ExternalLink;
 use crate::ui::reveal::Reveal;
 use crate::ui::section_header::SectionHeader;
 
@@ -57,8 +58,7 @@ fn base_lists(state: &ReposState) -> (Vec<Repo>, Vec<String>) {
 /// renders no cards.
 #[component]
 pub fn Projects(state: ReposState) -> Element {
-    let i18n = use_i18n().i18n;
-    let t = move |k: &str| i18n.read().t(k);
+    let t = use_t();
     let filter = use_signal(|| Filter::Favorites);
     let page = use_signal(|| 0usize);
 
@@ -137,10 +137,8 @@ pub fn Projects(state: ReposState) -> Element {
                     }
 
                     div { class: "view-all-wrap",
-                        a {
+                        ExternalLink {
                             href: CONFIG.github,
-                            target: "_blank",
-                            rel: "noopener noreferrer",
                             class: "view-all-link",
                             span { class: "mono text-accent", {format!("{} →", t("projects.viewAll"))} }
                         }
@@ -209,8 +207,7 @@ fn FilterChip(
 /// `pages`.
 #[component]
 fn Pager(pages: usize, cur: usize, page: Signal<usize>) -> Element {
-    let i18n = use_i18n().i18n;
-    let t = move |k: &str| i18n.read().t(k);
+    let t = use_t();
     rsx! {
         div { class: "slider-nav",
             button {
@@ -264,10 +261,8 @@ fn ProjectCard(repo: Repo) -> Element {
     let has_topics = !repo.topics.is_empty();
 
     rsx! {
-        a {
+        ExternalLink {
             href: "{repo.html_url}",
-            target: "_blank",
-            rel: "noopener noreferrer",
             class: "{card_cls}",
             div { class: "project-card-head",
                 div { class: "project-name", "{repo.name}" }
@@ -278,7 +273,7 @@ fn ProjectCard(repo: Repo) -> Element {
                 if has_topics {
                     div { class: "project-tags",
                         {repo.topics.iter().take(4).map(|tag| rsx! {
-                            span { key: "{tag}", class: "project-tag", "{tag}" }
+                            span { key: "{tag}", class: "tag", "{tag}" }
                         })}
                     }
                 }
@@ -302,18 +297,9 @@ mod tests {
     /// A repository named `name` that the configuration does not feature.
     fn plain(name: &str, language: Option<&str>, stars: u32) -> Repo {
         let repo = Repo {
-            name: name.to_owned(),
-            full_name: format!("owner/{name}"),
-            description: None,
-            html_url: format!("https://github.com/owner/{name}"),
             language: language.map(str::to_owned),
             stargazers_count: stars,
-            forks_count: 0,
-            updated_at: String::new(),
-            topics: Vec::new(),
-            fork: false,
-            archived: false,
-            homepage: None,
+            ..crate::ui::fixtures::repo(name)
         };
         assert!(
             !repo.is_featured(),
@@ -477,7 +463,7 @@ mod tests {
                 repo.topics = ["a", "b", "c", "d", "e"].map(String::from).to_vec();
                 rsx! { ProjectCard { repo } }
             });
-            assert_eq!(html.matches(r#"class="project-tag""#).count(), 4);
+            assert_eq!(html.matches(r#"class="tag""#).count(), 4);
             assert!(html.contains("★ 4"));
             assert!(html.contains("⑂ 2"));
             // No description renders as a dash rather than an empty line.

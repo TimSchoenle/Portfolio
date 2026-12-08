@@ -2,7 +2,7 @@
 
 use dioxus::prelude::*;
 
-use crate::i18n::use_i18n;
+use crate::i18n::use_t;
 use crate::routes::Route;
 
 /// Renders the 404 page for any path no other route claimed.
@@ -19,8 +19,7 @@ pub fn NotFound(segments: Vec<String>) -> Element {
     // it can recognize instead of a page of HTML where its script should be.
     #[cfg(feature = "server")]
     dioxus_fullstack_core::FullstackContext::commit_http_status(http::StatusCode::NOT_FOUND, None);
-    let i18n = use_i18n().i18n;
-    let t = move |k: &str| i18n.read().t(k);
+    let t = use_t();
 
     rsx! {
         document::Title { "404" }

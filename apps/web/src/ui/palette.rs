@@ -15,8 +15,7 @@ use terrace_legal_dioxus::legal_title;
 use crate::i18n::{switch_language, use_i18n};
 use crate::legal::{LegalIndexes, SiteText, document_path, is_hosted};
 use crate::routes::Route;
-use crate::sections::section_num;
-use crate::ui::masthead::SECTIONS;
+use crate::sections::{NAV_SECTIONS, section_num};
 
 #[derive(Clone, PartialEq)]
 enum Action {
@@ -319,7 +318,7 @@ fn searchable_entries(
     let g_work = t("palette.groupWork");
     let g_act = t("palette.groupActions");
 
-    let mut entries: Vec<Entry> = SECTIONS
+    let mut entries: Vec<Entry> = NAV_SECTIONS
         .iter()
         .map(|(slug, key)| Entry {
             group: g_nav.clone(),
@@ -514,24 +513,17 @@ mod tests {
     #[cfg(feature = "server")]
     mod rendered {
         use super::*;
+        use crate::ui::fixtures;
         use crate::ui::test_render::{render, text};
         use portfolio_data::{Repo, ReposFile};
         use terrace_legal_model::LegalIndexEntry;
 
         fn repo(name: &str, fork: bool, archived: bool) -> Repo {
             Repo {
-                name: name.to_owned(),
-                full_name: format!("owner/{name}"),
-                description: None,
-                html_url: format!("https://github.com/owner/{name}"),
                 language: (name == "kept").then(|| "Rust".to_owned()),
-                stargazers_count: 0,
-                forks_count: 0,
-                updated_at: String::new(),
-                topics: Vec::new(),
                 fork,
                 archived,
-                homepage: None,
+                ..fixtures::repo(name)
             }
         }
 
@@ -581,7 +573,7 @@ mod tests {
             let html = entries_html();
             let nav = text("en", "palette.groupNav");
             let position = |line: &str| html.find(line).unwrap_or_else(|| panic!("{line} missing"));
-            let sections: Vec<usize> = SECTIONS
+            let sections: Vec<usize> = NAV_SECTIONS
                 .iter()
                 .map(|(slug, key)| {
                     position(&format!(

@@ -1,7 +1,7 @@
 //! Site footer: identity, social/legal/meta columns, sign-off line.
 
 use dioxus::prelude::*;
-use portfolio_data::CONFIG;
+use portfolio_data::{CONFIG, display_url};
 
 use terrace_legal_dioxus::legal_title;
 use terrace_legal_model::LegalIndexEntry;
@@ -10,6 +10,7 @@ use crate::clock::current_year;
 use crate::i18n::use_i18n;
 use crate::legal::{SiteText, is_hosted, use_legal_entries};
 use crate::routes::Route;
+use crate::ui::external_link::ExternalLink;
 
 /// Renders the footer, with the copyright year read from the clock at render time.
 ///
@@ -23,10 +24,7 @@ pub fn Footer() -> Element {
     let legal = use_legal_entries(&lang);
     let text = SiteText::new(i18n);
 
-    let url_display = CONFIG
-        .url
-        .trim_start_matches("https://")
-        .trim_start_matches("http://");
+    let url_display = display_url(CONFIG.url);
     let year = current_year();
     let identity = format!("{} · PORTFOLIO", CONFIG.full_name.to_uppercase());
 
@@ -40,8 +38,8 @@ pub fn Footer() -> Element {
                 div { class: "footer-cols",
                     div { class: "footer-col",
                         span { class: "mono text-muted", {t("footer.social")} }
-                        a { href: CONFIG.github, target: "_blank", rel: "noreferrer", "GitHub" }
-                        a { href: CONFIG.linkedin, target: "_blank", rel: "noreferrer", "LinkedIn" }
+                        ExternalLink { href: CONFIG.github, "GitHub" }
+                        ExternalLink { href: CONFIG.linkedin, "LinkedIn" }
                         a { href: CONFIG.url, "{url_display}" }
                     }
                     div { class: "footer-col",
@@ -50,7 +48,7 @@ pub fn Footer() -> Element {
                             {legal_link(entry, &legal_title(&text, entry))}
                         }
                         Link { to: Route::Licenses {}, {t("footer.licenses")} }
-                        a { href: CONFIG.repository, target: "_blank", rel: "noreferrer", {t("footer.colophon")} }
+                        ExternalLink { href: CONFIG.repository, {t("footer.colophon")} }
                     }
                     div { class: "footer-col",
                         span { class: "mono text-muted", {t("footer.meta")} }
@@ -72,7 +70,7 @@ pub fn Footer() -> Element {
 fn legal_link(entry: &LegalIndexEntry, title: &str) -> Element {
     match entry.url.as_deref().filter(|_| !is_hosted(entry)) {
         Some(url) => rsx! {
-            a { key: "{entry.slug}", href: "{url}", target: "_blank", rel: "noopener noreferrer", "{title}" }
+            ExternalLink { key: "{entry.slug}", href: "{url}", "{title}" }
         },
         None => rsx! {
             Link { key: "{entry.slug}", to: Route::LegalDocument { slug: entry.slug.clone() }, "{title}" }

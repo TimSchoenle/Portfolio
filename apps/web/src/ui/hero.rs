@@ -8,7 +8,7 @@ use dioxus::prelude::*;
 use portfolio_data::{CONFIG, EXPERIENCE};
 
 use crate::clock::{current_month, current_year};
-use crate::i18n::use_i18n;
+use crate::i18n::use_t;
 use crate::sections::{section_id, section_label, section_num};
 
 /// Returns the full years since the earliest experience entry started, or `0` when there is
@@ -37,6 +37,9 @@ fn hero_name_lines() -> Element {
     let last = parts.collect::<Vec<_>>().join(" ");
     rsx! {
         span { class: "hero-name-line", "{first}" }
+        // The lines are blocks, so this space is never seen; without it the heading's text, which
+        // is what a screen reader and a search engine read, runs the two names together.
+        " "
         span { class: "hero-name-line",
             {last.chars().map(|c| {
                 if c == 'ö' {
@@ -182,8 +185,7 @@ fn use_boundary_snap(about_id: String) {
 /// current date.
 #[component]
 pub fn Hero() -> Element {
-    let i18n = use_i18n().i18n;
-    let t = move |k: &str| i18n.read().t(k);
+    let t = use_t();
     let years = years_of_experience();
     let identity_num = section_num("identity");
     let about_id = section_id("about");
@@ -352,6 +354,22 @@ mod tests {
 
         gate.release();
         assert_eq!(gate.try_snap(&step(VH, -100.0)), Some(BoundarySnap::ToHero));
+    }
+
+    /// The heading's text keeps the space between the names that its two block lines hide.
+    #[cfg(feature = "server")]
+    #[test]
+    fn the_heading_text_separates_first_and_last_name() {
+        use dioxus::prelude::*;
+
+        let html =
+            crate::ui::test_render::render("en", || rsx! { h1 { {super::hero_name_lines()} } });
+        let text: String = html
+            .split('<')
+            .filter_map(|tag| tag.split_once('>').map(|(_, text)| text))
+            .collect();
+        let expected = format!("{}.", portfolio_data::CONFIG.full_name);
+        assert_eq!(text, expected);
     }
 
     /// Only a snap takes the lock, so ordinary scrolling never blocks the next one.

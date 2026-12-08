@@ -21,7 +21,7 @@
 //! beside the page it links to, whereas [`crate::style`] is a light theme for
 //! print.
 
-use portfolio_data::{CONFIG, OG_IMAGE_SIZE};
+use portfolio_data::{CONFIG, OG_IMAGE_SIZE, display_url};
 
 use crate::template::esc;
 use crate::world::render_png;
@@ -77,10 +77,7 @@ pub(crate) fn render(job_title: &str, description: &str) -> Result<Vec<u8>, Stri
 /// of text that survives the aggressive downscaling some consumers apply to a
 /// preview thumbnail.
 fn build_typ(job_title: &str, description: &str) -> String {
-    let host = CONFIG
-        .url
-        .trim_start_matches("https://")
-        .trim_end_matches('/');
+    let host = display_url(CONFIG.url);
 
     format!(
         r#"#set page(width: {WIDTH_PT}pt, height: {HEIGHT_PT}pt, margin: 0pt, fill: rgb("{BG}"))

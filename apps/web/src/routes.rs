@@ -46,6 +46,9 @@ mod route {
     }
 }
 
+/// The id of the `<main>` landmark every page renders into, which the skip link targets.
+const CONTENT_ID: &str = "content";
+
 /// Renders the chrome around every page: the masthead, the routed page content, the footer and,
 /// on the client, the command palette.
 ///
@@ -137,8 +140,14 @@ fn Shell() -> Element {
             skin,
             language,
             div { class: "site",
+                // First in tab order, so a keyboard reader can pass the masthead in one step.
+                a { class: "skip-link", href: "#{CONTENT_ID}", {i18n.read().t("nav.skipToContent")} }
                 Masthead { on_open_palette: move |()| palette_open.set(true) }
-                Outlet::<Route> {}
+                // `tabindex` lets the skip link move focus here, not only the scroll position.
+                // Not `main` as the id: Dioxus mounts the whole app into `<div id="main">`.
+                main { id: CONTENT_ID, tabindex: "-1", class: "site-content",
+                    Outlet::<Route> {}
+                }
                 Footer {}
                 if palette_open() {
                     CommandPalette {

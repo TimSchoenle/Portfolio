@@ -12,6 +12,9 @@ pub mod canonical;
 pub mod chapter_rail;
 pub mod contact;
 pub mod experience;
+pub mod external_link;
+#[cfg(test)]
+mod fixtures;
 pub mod footer;
 pub mod hero;
 pub mod masthead;

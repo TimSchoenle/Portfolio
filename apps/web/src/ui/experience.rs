@@ -1,5 +1,5 @@
 //! Experience accordion: period + years badge, role row with a plus/minus
-//! indicator, and a max-height-animated body with bullet arrows and tech tags.
+//! indicator, and a collapsing body with bullet arrows and tech tags.
 
 use std::rc::Rc;
 
@@ -7,7 +7,7 @@ use dioxus::prelude::*;
 use portfolio_data::{YearMonth, experiences_sorted, format_period_years};
 
 use crate::clock::{current_month, current_year};
-use crate::i18n::use_i18n;
+use crate::i18n::use_t;
 use crate::sections::{section_id, section_label};
 use crate::ui::reveal::Reveal;
 use crate::ui::section_header::SectionHeader;
@@ -46,8 +46,7 @@ fn duration_badge(months: u32, years_unit: &str, months_unit: &str) -> String {
 /// One row is open at a time, and clicking the open one collapses it.
 #[component]
 pub fn Experience() -> Element {
-    let i18n = use_i18n().i18n;
-    let t = move |k: &str| i18n.read().t(k);
+    let t = use_t();
     // `usize::MAX` = all collapsed.
     let mut open = use_signal(|| 0usize);
     let now = t("common.now");
@@ -76,7 +75,7 @@ pub fn Experience() -> Element {
                             let is_open = open() == i;
                             let row_cls = if is_open { "experience-row open" } else { "experience-row" };
                             let icon_cls = if is_open { "exp-icon open" } else { "exp-icon" };
-                            let body_style = if is_open { "max-height: 1000px" } else { "max-height: 0" };
+                            let body_cls = if is_open { "experience-body open" } else { "experience-body" };
                             let key = |field: &str| format!("experience.entries.{}.{field}", e.id);
                             let period = format_period_years(e.start, e.end, &now);
                             let badge = duration_badge(tenure_months(e.start, e.end), &years_unit, &months_unit);
@@ -85,11 +84,13 @@ pub fn Experience() -> Element {
                             let bullet_count = e.bullet_count;
                             let tech = e.tech;
                             let entry_id = e.id;
+                            let body_id = format!("exp-body-{entry_id}");
                             rsx! {
                                 div { key: "{entry_id}", class: "{row_cls}",
                                     button {
                                         class: "experience-head",
                                         "aria-expanded": "{is_open}",
+                                        "aria-controls": "{body_id}",
                                         onclick: move |_| open.set(if is_open { usize::MAX } else { i }),
                                         div { class: "exp-period",
                                             span { class: "mono text-muted", "{period}" }
@@ -108,7 +109,12 @@ pub fn Experience() -> Element {
                                             }
                                         }
                                     }
-                                    div { class: "experience-body", style: "{body_style}",
+                                    // Inert while collapsed, so the hidden bullets are neither read
+                                    // out nor reachable by Tab. `None` rather than `false` when
+                                    // open: the client's interpreter does not treat `inert` as a
+                                    // boolean attribute and would set `inert="false"`, which is
+                                    // still inert.
+                                    div { id: "{body_id}", class: "{body_cls}", inert: (!is_open).then_some(true),
                                         div { class: "experience-body-inner",
                                             ul { class: "exp-bullets",
                                                 {(1..=bullet_count).map(|n| {
@@ -123,7 +129,7 @@ pub fn Experience() -> Element {
                                             }
                                             div { class: "exp-tech",
                                                 {tech.iter().map(|tag| rsx! {
-                                                    span { key: "{tag}", class: "tech-tag", "{tag}" }
+                                                    span { key: "{tag}", class: "tag", "{tag}" }
                                                 })}
                                             }
                                         }
@@ -159,5 +165,26 @@ mod tests {
         assert_eq!(duration_badge(24, "{n}y", "{n}m"), "2y");
         assert_eq!(duration_badge(5, "{n}y", "{n}m"), "5m");
         assert_eq!(duration_badge(51, "{n} J.", "{n} M."), "4 J. 3 M.");
+    }
+
+    #[cfg(feature = "server")]
+    mod rendered {
+        use super::*;
+        use crate::ui::test_render::render;
+
+        /// Only the open entry's body is reachable; the collapsed ones are inert.
+        #[test]
+        fn collapsed_bodies_are_inert_and_the_open_one_is_not() {
+            let html = render("en", || rsx! { Experience {} });
+            let entries = experiences_sorted().len();
+            assert_eq!(html.matches(r#"class="experience-body open""#).count(), 1);
+            assert_eq!(html.matches(" inert").count(), entries - 1, "{html}");
+            let open_tag = html
+                .split('<')
+                .find(|tag| tag.contains(r#"class="experience-body open""#))
+                .expect("one entry is open");
+            assert!(!open_tag.contains("inert"), "{open_tag}");
+            assert_eq!(html.matches("aria-controls=").count(), entries);
+        }
     }
 }

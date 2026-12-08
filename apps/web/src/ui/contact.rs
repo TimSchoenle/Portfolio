@@ -6,11 +6,12 @@
 //! full and the copy button gives immediate visual feedback.
 
 use dioxus::prelude::*;
-use portfolio_data::{CONFIG, language_or_default};
+use portfolio_data::{CONFIG, display_url, language_or_default};
 
 use crate::embedded::resume::load_resume_fingerprints;
 use crate::i18n::use_i18n;
 use crate::sections::{section_id, section_label};
+use crate::ui::external_link::ExternalLink;
 use crate::ui::reveal::Reveal;
 use crate::ui::section_header::SectionHeader;
 
@@ -31,10 +32,7 @@ pub fn Contact() -> Element {
     });
 
     let mailto = format!("mailto:{}", CONFIG.email);
-    let url_display = CONFIG
-        .url
-        .trim_start_matches("https://")
-        .trim_start_matches("http://");
+    let url_display = display_url(CONFIG.url);
 
     // The typed-in `ssh` command. Rendered in full on the server / no-JS view
     // and under reduced motion; on the client it is cleared while below the fold
@@ -86,16 +84,17 @@ pub fn Contact() -> Element {
                     Reveal { delay: 260,
                         div { class: "contact-actions",
                             CopyEmailButton {
-                                copy_label: t("contact.copy"),
-                                copied_label: t("contact.copied"),
+                                idle: t("contact.copy"),
+                                copied: t("contact.copied"),
+                                failed: t("contact.copyFailed"),
                             }
                             a { href: "{mailto}", class: "btn-outline",
                                 span { class: "mono", {format!("{} →", t("contact.write"))} }
                             }
-                            a { href: CONFIG.github, target: "_blank", rel: "noreferrer", class: "btn-outline",
+                            ExternalLink { href: CONFIG.github, class: "btn-outline",
                                 span { class: "mono", "GitHub →" }
                             }
-                            a { href: CONFIG.linkedin, target: "_blank", rel: "noreferrer", class: "btn-outline",
+                            ExternalLink { href: CONFIG.linkedin, class: "btn-outline",
                                 span { class: "mono", "LinkedIn →" }
                             }
                             ResumeDownload {
@@ -104,7 +103,7 @@ pub fn Contact() -> Element {
                                 digest: resume_digest,
                                 note: t("contact.fingerprintNote"),
                             }
-                            a { href: CONFIG.url, target: "_blank", rel: "noreferrer", class: "btn-outline",
+                            ExternalLink { href: CONFIG.url, class: "btn-outline",
                                 span { class: "mono", "{url_display} ↗" }
                             }
                         }
@@ -138,7 +137,7 @@ fn Terminal(typed: Signal<String>) -> Element {
                     }
                 }
                 div { class: "term-output",
-                    span { class: "mono text-muted", "connecting..." }
+                    span { class: "mono text-muted", "connecting…" }
                     span { class: "mono text-accent ml-3", "ok" }
                 }
             }
@@ -146,33 +145,84 @@ fn Terminal(typed: Signal<String>) -> Element {
     }
 }
 
-/// Renders the button that copies the email address and shows `copied_label` for a moment
-/// afterwards.
+// The clipboard code below is gated on the wasm target as well as the feature, like
+// `crate::console`: `--all-features` enables `web` in a native build, where every `web_sys` call
+// panics.
+
+/// How long the outcome of a copy stays on the button before it reads "copy" again.
+#[cfg(all(feature = "web", target_arch = "wasm32"))]
+const COPY_FEEDBACK_MS: u32 = 2400;
+
+/// Renders the button that copies the email address and reports, for a moment afterwards,
+/// whether the copy worked: `idle` is its resting label, `copied` and `failed` the two outcomes.
+///
+/// The label is a polite live region, so a screen reader announces the outcome too.
+// The clipboard can refuse: no permission, an insecure context, a browser without the API. The
+// outcome is read from the promise rather than assumed, so a refusal says so instead of claiming
+// the address was copied.
 #[component]
-fn CopyEmailButton(copy_label: String, copied_label: String) -> Element {
-    let mut copied = use_signal(|| false);
-    let label = if copied() { copied_label } else { copy_label };
+fn CopyEmailButton(idle: String, copied: String, failed: String) -> Element {
+    // The outcome of the last copy while it is on show: `None` at rest, then whether it worked.
+    let outcome = use_signal(|| None::<bool>);
+    let label = copy_label(outcome(), idle, copied, failed);
+    // Counts clicks, so the timer of an earlier copy does not clear the outcome of a later one.
+    #[cfg(all(feature = "web", target_arch = "wasm32"))]
+    let attempts = use_hook(|| std::rc::Rc::new(std::cell::Cell::new(0u32)));
     rsx! {
         button {
+            r#type: "button",
             class: "btn-accent",
             onclick: move |_| {
-                copied.set(true);
-                #[cfg(feature = "web")]
+                #[cfg(all(feature = "web", target_arch = "wasm32"))]
                 {
-                    if let Some(win) = web_sys::window() {
-                        let _ = win.navigator().clipboard().write_text(CONFIG.email);
-                    }
-                    // Revert the "copied" label after a beat.
-                    let mut copied = copied;
+                    let mut outcome = outcome;
+                    let attempt = attempts.get().wrapping_add(1);
+                    attempts.set(attempt);
+                    let attempts = attempts.clone();
                     wasm_bindgen_futures::spawn_local(async move {
-                        gloo_timers::future::TimeoutFuture::new(1600).await;
-                        copied.set(false);
+                        // Clipboard writes need not settle in click order, so a result or a
+                        // timer from an earlier click must not replace a later one's.
+                        let worked = copy_email().await;
+                        if attempts.get() != attempt {
+                            return;
+                        }
+                        outcome.set(Some(worked));
+                        gloo_timers::future::TimeoutFuture::new(COPY_FEEDBACK_MS).await;
+                        if attempts.get() == attempt {
+                            outcome.set(None);
+                        }
                     });
                 }
             },
-            span { class: "mono", "{label}" }
+            span { class: "mono", "aria-live": "polite", "{label}" }
         }
     }
+}
+
+/// Picks the copy button's label: `idle` at rest, then `copied` or `failed` for the last outcome.
+fn copy_label(outcome: Option<bool>, idle: String, copied: String, failed: String) -> String {
+    match outcome {
+        None => idle,
+        Some(true) => copied,
+        Some(false) => failed,
+    }
+}
+
+/// Copies the email address to the clipboard and reports whether it worked.
+// `navigator.clipboard` is undefined outside a secure context and in browsers without the API,
+// where calling `writeText` on it would throw through this future instead of failing it.
+#[cfg(all(feature = "web", target_arch = "wasm32"))]
+async fn copy_email() -> bool {
+    let Some(win) = web_sys::window() else {
+        return false;
+    };
+    let clipboard = win.navigator().clipboard();
+    if clipboard.is_undefined() {
+        return false;
+    }
+    wasm_bindgen_futures::JsFuture::from(clipboard.write_text(CONFIG.email))
+        .await
+        .is_ok()
 }
 
 /// Renders the resume download link, with a button that shows the PDF's fingerprint when one was
@@ -276,6 +326,34 @@ mod tests {
     use crate::ui::test_render::{render, text};
 
     #[test]
+    fn the_copy_button_names_each_outcome() {
+        let label = |outcome| {
+            copy_label(
+                outcome,
+                "copy".to_owned(),
+                "copied".to_owned(),
+                "failed".to_owned(),
+            )
+        };
+        assert_eq!(label(None), "copy");
+        assert_eq!(label(Some(true)), "copied");
+        assert_eq!(label(Some(false)), "failed");
+    }
+
+    /// The button rests on "copy", inside the live region that announces the outcome later.
+    #[test]
+    fn the_copy_button_starts_idle_in_a_live_region() {
+        let html = render("en", || rsx! { Contact {} });
+        let idle = text("en", "contact.copy");
+        assert!(
+            html.contains(&format!(
+                r#"<span class="mono" aria-live="polite">{idle}</span>"#
+            )),
+            "{html}"
+        );
+    }
+
+    #[test]
     fn links_the_address_and_types_the_full_command_on_the_server() {
         let html = render("en", || rsx! { Contact {} });
         assert!(html.contains(&format!(r#"id="{}""#, section_id("contact"))));
@@ -301,11 +379,7 @@ mod tests {
     #[test]
     fn shows_the_bare_host_of_the_site_url() {
         let html = render("en", || rsx! { Contact {} });
-        let host = CONFIG
-            .url
-            .trim_start_matches("https://")
-            .trim_start_matches("http://");
-        assert!(html.contains(&format!("{host} ↗")));
+        assert!(html.contains(&format!("{} ↗", display_url(CONFIG.url))));
     }
 
     #[test]
