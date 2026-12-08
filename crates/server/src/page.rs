@@ -189,7 +189,8 @@ impl PageMemo {
 /// The language is decided by [`negotiate_locale`], as it is for the render, so the cache key,
 /// the `<html lang>`, the cookie and the HTML always agree. A response is a document when its
 /// `Content-Type` is `text/html`, so the 404 page is finished too. Requests that are not `GET`,
-/// such as server-function calls, pass straight through.
+/// such as server-function calls, pass straight through, except that a `HEAD` response loses the
+/// renderer's `Age` and `Cache-Control` as a finished page does.
 ///
 /// A document body that cannot be read or exceeds 4 MiB is answered with `500`; one that is not
 /// UTF-8 is served unmodified, without a document policy.
@@ -199,7 +200,14 @@ pub async fn localize_page(
     next: middleware::Next,
 ) -> axum::response::Response {
     if request.method() != axum::http::Method::GET {
-        return next.run(request).await;
+        // A `HEAD` is routed to the same renderer and carries the same freshness headers, but has
+        // no body to finish, so only the headers are dropped.
+        let is_head = request.method() == axum::http::Method::HEAD;
+        let mut response = next.run(request).await;
+        if is_head {
+            drop_renderer_freshness(response.headers_mut());
+        }
+        return response;
     }
 
     let negotiated = {
@@ -320,6 +328,8 @@ fn finish_page(
     page: &RenderedPage,
     negotiated: Negotiated,
 ) -> axum::response::Response {
+    // Before the policy, which may set a `Cache-Control` of its own that must survive.
+    drop_renderer_freshness(&mut parts.headers);
     policy.apply_to_document(&mut parts.headers, &page.scan);
     parts.headers.remove(header::CONTENT_LENGTH);
     if negotiated.persist
@@ -328,6 +338,19 @@ fn finish_page(
         parts.headers.append(header::SET_COOKIE, cookie);
     }
     axum::response::Response::from_parts(parts, Body::from(page.body.clone()))
+}
+
+/// Removes the `Age` and `Cache-Control` the incremental renderer stamps on a page.
+///
+/// The renderer computes `Age` from the cache file's timestamp, and for a permanently cached page
+/// that subtraction underflows into a value near `u64::MAX`. This server is the origin, so no
+/// `Age` belongs on its pages at all; a cache in front adds its own. The renderer's
+/// `Cache-Control: max-age=<ttl>` goes with it: that `Age` was all that kept a browser from
+/// reusing the page for the whole TTL, deploys included. Without it, `cache::set_cache_control`
+/// answers a page with `no-cache` and an error with `no-store`, as for any other document.
+fn drop_renderer_freshness(headers: &mut HeaderMap) {
+    headers.remove(header::AGE);
+    headers.remove(header::CACHE_CONTROL);
 }
 
 /// Rewrites the opening `<html …>` tag of `html` to carry `lang="<locale>"`, replacing any
@@ -457,6 +480,68 @@ mod tests {
             .route("/{*rest}", get(handler))
             .layer(middleware::from_fn_with_state(state, localize_page));
         (router, counter)
+    }
+
+    /// The headers dioxus-server 0.7.10 sends for a page from a cache with a TTL. Under
+    /// `set_cache_control`, as in the application, a page must revalidate, never be fresh for the
+    /// TTL.
+    #[tokio::test]
+    async fn a_page_never_carries_the_renderer_s_freshness_headers() {
+        let renders = Arc::new(AtomicUsize::new(0));
+        let page = {
+            let renders = Arc::clone(&renders);
+            move || {
+                renders.fetch_add(1, Ordering::SeqCst);
+                async {
+                    axum::http::Response::builder()
+                        .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
+                        .header(header::AGE, "18446744073709219435")
+                        .header(header::CACHE_CONTROL, "max-age=60")
+                        .body(Body::from("<!DOCTYPE html><html><body>page</body></html>"))
+                        .unwrap()
+                }
+            }
+        };
+        let router = Router::new()
+            .route("/", get(page))
+            .layer(middleware::from_fn_with_state(
+                page_state(true),
+                localize_page,
+            ))
+            .layer(middleware::from_fn(crate::cache::set_cache_control));
+        for attempt in ["render", "memo hit"] {
+            let response = router
+                .clone()
+                .oneshot(page_request("/", None))
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::OK);
+            assert!(!response.headers().contains_key(header::AGE), "{attempt}");
+            assert_eq!(
+                response.headers()[header::CACHE_CONTROL],
+                "no-cache",
+                "{attempt}"
+            );
+        }
+        assert_eq!(
+            renders.load(Ordering::SeqCst),
+            1,
+            "the second request is a memo hit"
+        );
+
+        let head = router
+            .oneshot(
+                axum::http::Request::builder()
+                    .method(axum::http::Method::HEAD)
+                    .uri("/")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(head.status(), StatusCode::OK);
+        assert!(!head.headers().contains_key(header::AGE), "HEAD");
+        assert_eq!(head.headers()[header::CACHE_CONTROL], "no-cache", "HEAD");
     }
 
     #[test]

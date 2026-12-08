@@ -55,6 +55,16 @@ pub fn App() -> Element {
         }
     };
 
+    // i18nrs starts the client in whatever language its storage key holds, ahead of
+    // `default_language`, so a language stored by an earlier visit would override the one the
+    // server rendered and tear the page in two. Writing the detected language there first, before
+    // the provider below reads it, keeps one source of truth: the page's own `<html lang>`.
+    #[cfg(all(feature = "web", target_arch = "wasm32"))]
+    {
+        let language = default_language.clone();
+        use_hook(move || store_language(&language));
+    }
+
     rsx! {
         // Declared before the stylesheets so the browser meets them as early in
         // the document as this component can put them.
@@ -79,6 +89,7 @@ pub fn App() -> Element {
         document::Link { rel: "icon", r#type: "image/svg+xml", href: "/favicon.svg" }
         // Served by `server::seo`; without this link no browser ever finds it.
         document::Link { rel: "manifest", href: "/site.webmanifest" }
+        document::Link { rel: "apple-touch-icon", href: "/apple-touch-icon.png" }
 
         SiteHead { lang: default_language.clone() }
 
@@ -137,5 +148,16 @@ fn SiteHead(lang: String) -> Element {
         Meta { name: "twitter:description", content: CONFIG.description }
         Meta { name: "twitter:image", content: image }
         Meta { name: "twitter:image:alt", content: CONFIG.title }
+    }
+}
+
+/// Writes `code` under the storage key the i18n provider reads its starting language from.
+#[cfg(all(feature = "web", target_arch = "wasm32"))]
+fn store_language(code: &str) {
+    let storage = web_sys::window().and_then(|w| w.local_storage().ok().flatten());
+    if let Some(storage) = storage {
+        // A browser that refuses storage (private mode, a full quota) has nothing stored to
+        // override the page, so there is nothing to correct.
+        let _ = storage.set_item(LANG_STORAGE_KEY, code);
     }
 }

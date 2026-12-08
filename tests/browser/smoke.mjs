@@ -19,9 +19,13 @@ const fail = (message) => {
 /**
  * Opens `path` in a fresh context with `locale` (which sets `Accept-Language`), waits for the
  * client to hydrate, and returns the page with every console error and page error it produced.
+ * `storedLang`, when given, is the language a previous visit left in `localStorage`.
  */
-async function open(browser, path, locale) {
+async function open(browser, path, locale, storedLang) {
   const context = await browser.newContext({ locale });
+  if (storedLang) {
+    await context.addInitScript((lang) => localStorage.setItem("lang", lang), storedLang);
+  }
   const page = await context.newPage();
   const errors = [];
   page.on("console", (message) => {
@@ -40,8 +44,8 @@ async function open(browser, path, locale) {
   return { context, page, errors, palette };
 }
 
-async function check(browser, label, path, locale, expectedLang) {
-  const { context, page, errors, palette } = await open(browser, path, locale);
+async function check(browser, label, path, locale, expectedLang, storedLang) {
+  const { context, page, errors, palette } = await open(browser, path, locale, storedLang);
   try {
     if (!palette) fail(`${label}: the client never became interactive (⌘K opened nothing)`);
     for (const error of errors) fail(`${label}: ${error}`);
@@ -66,6 +70,8 @@ try {
   await check(browser, "German / (first)", "/", "de-DE", "de");
   await check(browser, "German / (cached)", "/", "de-DE", "de");
   await check(browser, "?lang=de", "/?lang=de", "en-US", "de");
+  // A language stored by an earlier visit must not override the one the server rendered.
+  await check(browser, "?lang=de over stored en", "/?lang=de", "en-US", "de", "en");
   await check(browser, "/licenses", "/licenses", "en-US", "en");
   await check(browser, "/legal/imprint", "/legal/imprint", "de-DE", "de");
 } finally {

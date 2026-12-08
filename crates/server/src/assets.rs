@@ -21,7 +21,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
-use portfolio_data::OG_IMAGE_FILE;
+use portfolio_data::{FAVICON_ICO_FILE, OG_IMAGE_FILE};
 
 /// A file name and the bytes served under it.
 pub type NamedFile = (&'static str, &'static [u8]);
@@ -31,6 +31,10 @@ pub type NamedFile = (&'static str, &'static [u8]);
 pub struct EmbeddedAssets {
     /// The SVG favicon, served at `/favicon.svg`.
     pub favicon: &'static [u8],
+    /// The generated ICO favicon, served at `/` + [`FAVICON_ICO_FILE`].
+    ///
+    /// Empty when the resume generator has not run.
+    pub favicon_ico: &'static [u8],
     /// The generated Open Graph card, served at `/` + [`OG_IMAGE_FILE`].
     ///
     /// Empty when the resume generator has not run.
@@ -134,6 +138,11 @@ pub fn router(assets: &EmbeddedAssets) -> Router {
     );
     router = single(
         router,
+        &format!("/{FAVICON_ICO_FILE}"),
+        Asset::new("image/x-icon", assets.favicon_ico),
+    );
+    router = single(
+        router,
         &format!("/{OG_IMAGE_FILE}"),
         Asset::new("image/png", assets.og_image),
     );
@@ -197,6 +206,7 @@ mod tests {
     const FIXTURE: EmbeddedAssets = EmbeddedAssets {
         favicon: b"<svg/>",
         og_image: b"",
+        favicon_ico: b"\0\0\x01\0",
         fonts: &[
             ("space-grotesk-latin-400-normal.woff2", b"wOF2 regular"),
             ("jetbrains-mono-latin-400-normal.woff2", b"wOF2 mono"),
@@ -220,6 +230,13 @@ mod tests {
     #[tokio::test]
     async fn favicon_is_served() {
         assert_eq!(status("/favicon.svg").await, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn the_ico_favicon_is_served_as_an_icon() {
+        let response = get("/favicon.ico", None).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()[header::CONTENT_TYPE], "image/x-icon");
     }
 
     async fn get(path: &str, if_none_match: Option<&str>) -> axum::response::Response {

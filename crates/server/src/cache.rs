@@ -57,7 +57,7 @@ fn cache_control_for(path: &str) -> &'static str {
         || path.ends_with("sitemap.xml")
         // The generated Open Graph card is served unhashed from a fixed path
         // because the meta tag naming it has to stay stable.
-        || ["pdf", "webmanifest", "svg", "png", "css"]
+        || ["pdf", "webmanifest", "svg", "png", "ico", "css"]
             .into_iter()
             .any(|ext| has_extension(path, ext))
     {
@@ -186,6 +186,7 @@ mod tests {
         assert_eq!(cache_control_for("/robots.txt"), ONE_HOUR);
         assert_eq!(cache_control_for("/sitemap.xml"), ONE_HOUR);
         assert_eq!(cache_control_for("/favicon.svg"), ONE_HOUR);
+        assert_eq!(cache_control_for("/favicon.ico"), ONE_HOUR);
     }
 
     #[test]

@@ -6,6 +6,7 @@
 //!   resume-fingerprint.json            (SHA-256 per file, shown on the contact card)
 //!   og-image.png                       (1200×630 social card, see [`og_image`])
 //!   icon-192.png, icon-512.png         (web manifest icons, see [`icons`])
+//!   apple-touch-icon.png, favicon.ico  (iOS and legacy favicons, see [`icons`])
 //!
 //! Layout: a two-column design rendered with Typst. A full-width header band
 //! (QR code, name, availability) sits over a tinted sidebar (Contact, Skills,
@@ -167,6 +168,10 @@ fn run() -> Result<(), Box<dyn Error>> {
         fs::write(&path, &png)?;
         println!("wrote {} ({} bytes)", path.display(), png.len());
     }
+    let ico_path = Path::new(&out_dir).join(portfolio_data::FAVICON_ICO_FILE);
+    let ico = icons::render_favicon_ico()?;
+    fs::write(&ico_path, &ico)?;
+    println!("wrote {} ({} bytes)", ico_path.display(), ico.len());
 
     Ok(())
 }

@@ -3,12 +3,23 @@
 /// The file name of the generated Open Graph card, which is served at `/` plus this name.
 pub const OG_IMAGE_FILE: &str = "og-image.png";
 
-/// The web manifest's raster icons as `(edge length in pixels, file name)`.
+/// The site's raster icons as `(edge length in pixels, file name)`.
 ///
 /// Each is served at `/` plus its file name, and `portfolio-resume` renders them from the favicon.
 /// Browsers offer to install a site only when its manifest lists a 192 and a 512 pixel raster
-/// icon.
-pub const APP_ICONS: [(u32, &str); 2] = [(192, "icon-192.png"), (512, "icon-512.png")];
+/// icon. iOS looks for `apple-touch-icon.png` at the root for a home-screen icon or a share
+/// sheet, and requests it there even without a link to it.
+pub const APP_ICONS: [(u32, &str); 3] = [
+    (192, "icon-192.png"),
+    (512, "icon-512.png"),
+    (180, "apple-touch-icon.png"),
+];
+
+/// The file name of the generated ICO favicon, served at `/` plus this name.
+///
+/// Browsers, crawlers and feed readers request `/favicon.ico` whatever the page links, so a site
+/// without one answers each of them with a 404.
+pub const FAVICON_ICO_FILE: &str = "favicon.ico";
 
 /// The pixel size of the Open Graph card, the 1.91:1 box every major link-preview consumer crops
 /// to.

@@ -154,6 +154,9 @@ expect_status /favicon.svg 200
 expect_status /icon-192.png 200
 expect_status /icon-512.png 200
 expect_header /icon-512.png content-type image/png
+expect_status /apple-touch-icon.png 200
+expect_status /favicon.ico 200
+expect_header /favicon.ico content-type image/x-icon
 expect_status /licenses 200
 expect_body_contains /licenses 'Permission is hereby granted, free of charge'
 expect_body_contains /licenses 'MIT License'
