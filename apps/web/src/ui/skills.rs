@@ -11,7 +11,7 @@ use crate::i18n::{use_i18n, use_t};
 use crate::sections::{section_id, section_label};
 use crate::ui::radar::Radar;
 use crate::ui::reveal::Reveal;
-use crate::ui::section_header::SectionHeader;
+use crate::ui::section_header::{LegacyAnchor, SectionHeader};
 
 /// The skills the chip list shows, a pure function of compile-time data built once per process.
 static MATRIX: LazyLock<Vec<Skill>> = LazyLock::new(matrix_skills);
@@ -25,6 +25,7 @@ pub fn Skills() -> Element {
 
     rsx! {
         section { id: section_id("stack"), class: "sec",
+            LegacyAnchor { slug: "stack" }
             Reveal {
                 SectionHeader {
                     num: section_label("stack"),
@@ -176,7 +177,7 @@ mod tests {
     #[test]
     fn renders_one_category_per_quadrant_holding_every_matrix_skill() {
         let html = render("en", || rsx! { Skills {} });
-        assert!(html.contains(&format!(r#"id="{}""#, section_id("stack"))));
+        crate::ui::section_header::assert_section_anchors(&html, "stack");
         assert_eq!(
             html.matches(r#"class="stack-cat""#).count(),
             Quadrant::all().len()

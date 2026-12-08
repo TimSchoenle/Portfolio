@@ -12,7 +12,7 @@ use crate::i18n::use_t;
 use crate::sections::{section_id, section_label};
 use crate::ui::external_link::ExternalLink;
 use crate::ui::reveal::Reveal;
-use crate::ui::section_header::SectionHeader;
+use crate::ui::section_header::{LegacyAnchor, SectionHeader};
 
 /// The cards shown per page: two rows of the three-column grid.
 const PAGE_SIZE: usize = 6;
@@ -94,6 +94,7 @@ pub fn Projects(state: ReposState) -> Element {
 
     rsx! {
         section { id: section_id("work"), class: "sec",
+            LegacyAnchor { slug: "work" }
             Reveal {
                 SectionHeader {
                     num: section_label("work"),
@@ -423,6 +424,7 @@ mod tests {
         #[test]
         fn pages_more_than_six_repositories() {
             let html = render("en", || rsx! { Projects { state: seven_unfeatured() } });
+            crate::ui::section_header::assert_section_anchors(&html, "work");
             assert_eq!(html.matches(r#"class="project-card""#).count(), 7);
             assert_eq!(html.matches(r#"class="project-grid""#).count(), 2);
             assert!(html.contains(r#"class="slider-nav""#));

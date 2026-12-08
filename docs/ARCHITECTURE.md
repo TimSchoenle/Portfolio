@@ -116,7 +116,9 @@ rather than a second toolchain.
 
 ## Routes
 
-`/` is a single page of sections `s1`–`s5`. `/licenses` and `/legal/:slug` are routes in the same
+`/` is a single page of sections anchored by their slugs (`#about`, `#stack`, `#work`,
+`#experience`, `#contact`); the numbered ids they had before (`#s1`–`#s5`) stay as empty markers
+so old links still land. `/licenses` and `/legal/:slug` are routes in the same
 shell, translated and server-rendered like any other, with a 404 page under the catch-all. Which
 legal documents exist is configuration (`legal.*`, validated by `terrace-legal` plus the rules in
 `crates/config/src/legal.rs`): the shell fetches their index with a server future so the footer
