@@ -441,11 +441,18 @@ fn open_in_new_tab(url: &str) {
 }
 
 /// Copies the contact address to the clipboard, and does nothing outside the wasm client.
+// The palette closes as the copy starts, so there is no surface left to show the outcome on; a
+// refusal goes to the console instead of being dropped. The task writes no signal, so it is safe
+// to outlive the palette.
 fn copy_email() {
-    #[cfg(feature = "web")]
-    if let Some(win) = web_sys::window() {
-        let _ = win.navigator().clipboard().write_text(CONFIG.email);
-    }
+    #[cfg(all(feature = "web", target_arch = "wasm32"))]
+    wasm_bindgen_futures::spawn_local(async {
+        if !crate::ui::clipboard::copy_email().await {
+            crate::console::warn(format_args!(
+                "the clipboard refused the contact address; copy it from the contact section"
+            ));
+        }
+    });
 }
 
 #[cfg(test)]

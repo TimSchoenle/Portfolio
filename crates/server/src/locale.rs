@@ -85,7 +85,7 @@ fn accept_language_locale(accept_language: Option<&str>) -> &'static Language {
             continue;
         };
         let Some(weight) = params
-            .find_map(|param| param.trim().strip_prefix("q="))
+            .find_map(qvalue_param)
             .map_or(Some(1000), parse_qvalue)
         else {
             continue;
@@ -95,6 +95,15 @@ fn accept_language_locale(accept_language: Option<&str>) -> &'static Language {
         }
     }
     best.map_or(DEFAULT_LANGUAGE, |(lang, _)| lang)
+}
+
+/// Returns the value of a `q=` parameter, or `None` for any other parameter.
+///
+/// The name is matched case-insensitively, because RFC 9110 §12.4.2 writes it as an ABNF string
+/// literal and those are case-insensitive: `Q=0` excludes a range as surely as `q=0` does.
+fn qvalue_param(param: &str) -> Option<&str> {
+    let (name, value) = param.trim().split_once('=')?;
+    name.eq_ignore_ascii_case("q").then_some(value)
 }
 
 /// Parses a `qvalue` into thousandths, so `"0.8"` is 800, or returns `None` when it is not one.
@@ -169,6 +178,12 @@ mod tests {
         // Malformed weights are skipped, not guessed at.
         assert_eq!(code(None, None, Some("de;q=2, en;q=0.3")), "en");
         assert_eq!(code(None, None, Some("de;q=abc")), "en");
+    }
+
+    #[test]
+    fn the_quality_parameter_name_is_case_insensitive() {
+        assert_eq!(code(None, None, Some("de;Q=0, en")), "en");
+        assert_eq!(code(None, None, Some("en;Q=0.1, de;Q=0.9")), "de");
     }
 
     #[test]
