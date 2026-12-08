@@ -189,7 +189,8 @@ impl PageMemo {
 /// The language is decided by [`negotiate_locale`], as it is for the render, so the cache key,
 /// the `<html lang>`, the cookie and the HTML always agree. A response is a document when its
 /// `Content-Type` is `text/html`, so the 404 page is finished too. Requests that are not `GET`,
-/// such as server-function calls, pass straight through.
+/// such as server-function calls, pass straight through, except that a `HEAD` response loses its
+/// `Age` header as a finished page does.
 ///
 /// A document body that cannot be read or exceeds 4 MiB is answered with `500`; one that is not
 /// UTF-8 is served unmodified, without a document policy.
@@ -199,7 +200,14 @@ pub async fn localize_page(
     next: middleware::Next,
 ) -> axum::response::Response {
     if request.method() != axum::http::Method::GET {
-        return next.run(request).await;
+        // A `HEAD` is routed to the same renderer and carries the same underflowed `Age`, but has
+        // no body to finish, so only the header is dropped.
+        let is_head = request.method() == axum::http::Method::HEAD;
+        let mut response = next.run(request).await;
+        if is_head {
+            response.headers_mut().remove(header::AGE);
+        }
+        return response;
     }
 
     let negotiated = {
@@ -501,6 +509,19 @@ mod tests {
             1,
             "the second request is a memo hit"
         );
+
+        let head = router
+            .oneshot(
+                axum::http::Request::builder()
+                    .method(axum::http::Method::HEAD)
+                    .uri("/")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(head.status(), StatusCode::OK);
+        assert!(!head.headers().contains_key(header::AGE), "HEAD");
     }
 
     #[test]
