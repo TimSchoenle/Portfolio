@@ -619,3 +619,49 @@ jobs:
 
       - name: Dependency Review
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+
+  # The one check the `main` ruleset needs from this workflow. Job names here change with the
+  # matrix and the release-please stand-ins, and every new gate would otherwise also need a
+  # ruleset edit; this job's name stays put. It fails when any job it needs failed or was
+  # cancelled. A skipped job passes, as a skipped required check does: the release-please,
+  # stack-tier and push-only conditions above skip jobs on purpose.
+  # `release-pr` is included because a failure there is a broken workflow, even though the
+  # suites still run. `image-size-report` is left out: it reports and gates nothing.
+  ci-summary:
+    name: CI summary
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs:
+      - release-pr
+      - check
+      - contract
+      - readme
+      - doc
+      - coverage
+      - test
+      - clippy
+      - clippy-platforms
+      - docker-build-test
+      - docker-build-test-release-pr
+      - dependency-review
+    if: always()
+    permissions: {}
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Check the results of the gating jobs
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          failed=$(jq -r 'to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | .key' <<< "$NEEDS")
+          if [ -n "$failed" ]; then
+            while read -r job; do
+              echo "::error::${job} did not pass"
+            done <<< "$failed"
+            exit 1
+          fi
