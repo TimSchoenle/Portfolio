@@ -163,6 +163,24 @@ expect_body_contains /licenses 'MIT License'
 expect_status /og-image.png 200
 expect_header /og-image.png content-type image/png
 expect_body_contains / '<meta content="image/png" property="og:image:type"/>'
+# The head speaks the page's language: title, description and preview card.
+expect_body_contains / '<title>Tim Schönle — Senior Software Developer</title>'
+expect_body_contains / '<meta content="de_DE" property="og:locale:alternate"/>'
+expect_body_contains '/?lang=de' '<title>Tim Schönle — Senior Softwareentwickler</title>'
+# Whole tags: the German sentence is also in the page's structured data.
+expect_body_contains '/?lang=de' '<meta name="description" content="Tim Schönle — Senior Softwareentwickler für skalierbare Backend-Systeme in Java, Rust und TypeScript, durchgängig auf Kubernetes ausgeliefert."/>'
+expect_body_contains '/?lang=de' '<meta content="Tim Schönle — Senior Softwareentwickler für skalierbare Backend-Systeme in Java, Rust und TypeScript, durchgängig auf Kubernetes ausgeliefert." property="og:description"/>'
+expect_body_contains '/?lang=de' '<meta content="en_US" property="og:locale:alternate"/>'
+# Structured data ties the page to one person and their other profiles.
+expect_body_contains / '"@type":"ProfilePage"'
+# `expect_body_contains` fails on the 404 status itself, so the not-found title is read directly.
+not_found_body=$(curl -sS "$base/does-not-exist" || true)
+if grep -qF -- '<title>Page Not Found · Tim Schönle</title>' <<<"$not_found_body"; then
+  echo "ok: the 404 page names itself in its title"
+else
+  error "the 404 page's title is not 'Page Not Found · Tim Schönle'"
+  fail=1
+fi
 
 # The hashed client bundle is immutable for a year.
 bundle=$(grep -oE '/\./assets/portfolio-web-dxh[0-9a-f]+\.js' <<<"$(curl -fsS "$base/" || true)" \

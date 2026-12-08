@@ -1,6 +1,7 @@
 //! The catch-all page every unrouted URL lands on.
 
 use dioxus::prelude::*;
+use portfolio_data::CONFIG;
 
 use crate::i18n::use_t;
 use crate::routes::Route;
@@ -20,9 +21,10 @@ pub fn NotFound(segments: Vec<String>) -> Element {
     #[cfg(feature = "server")]
     dioxus_fullstack_core::FullstackContext::commit_http_status(http::StatusCode::NOT_FOUND, None);
     let t = use_t();
+    let title = format!("{} · {}", t("notFound.title"), CONFIG.full_name);
 
     rsx! {
-        document::Title { "404" }
+        document::Title { "{title}" }
         // The catch-all route answers every unknown URL with this page, so it
         // must not be indexed: without it each mistyped or stale link becomes a
         // separate thin page competing with the real ones. Deliberately carries

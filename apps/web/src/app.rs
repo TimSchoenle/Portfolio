@@ -4,9 +4,11 @@
 use dioxus::prelude::*;
 use i18nrs::dioxus::I18nProvider;
 use portfolio_data::{
-    CONFIG, LANG_STORAGE_KEY, OG_IMAGE_FILE, OG_IMAGE_SIZE, SITE_LANGUAGES, language_or_default,
+    CONFIG, LANG_STORAGE_KEY, OG_IMAGE_FILE, OG_IMAGE_SIZE, SITE_LANGUAGES, document_title,
+    language_or_default,
 };
 
+use crate::i18n::{use_i18n, use_t};
 use crate::routes::Route;
 
 /// The web font faces the first paint uses, which the head preloads: the hero name, the largest
@@ -91,24 +93,39 @@ pub fn App() -> Element {
         document::Link { rel: "manifest", href: "/site.webmanifest" }
         document::Link { rel: "apple-touch-icon", href: "/apple-touch-icon.png" }
 
-        SiteHead { lang: default_language.clone() }
-
         I18nProvider {
             translations: translations,
             default_language: default_language,
             storage_name: LANG_STORAGE_KEY.to_string(),
+            SiteHead {}
             Router::<Route> {}
         }
     }
 }
 
-/// Renders the site-wide, route-independent `<head>` metadata derived from [`CONFIG`].
+/// Renders the site-wide, route-independent `<head>` metadata in the page's language.
 ///
 /// It renders on the server, so crawlers and link unfurlers see it in the initial HTML, and on the
 /// client, where hydration re-applies it. The per-page `<title>` and `rel="canonical"` live with
-/// each page. `lang` is the negotiated locale, used only for `og:locale`.
+/// each page.
+///
+/// The values are fixed at mount, in the language the server rendered: `document::Meta` writes its
+/// element once and ignores later props, so following a client-side language switch would leave
+/// a head that is half one language and half the other. Only crawlers and unfurlers read these
+/// tags, and they read the server's HTML.
+// The title and description are the translated forms of `CONFIG.title` and `CONFIG.description`:
+// a German page whose preview card is English reads as a page that was never translated.
 #[component]
-fn SiteHead(lang: String) -> Element {
+fn SiteHead() -> Element {
+    let t = use_t();
+    let i18n = use_i18n().i18n;
+    let (lang, title, description) = use_hook(move || {
+        (
+            i18n.read().get_current_language().to_string(),
+            document_title(&t("common.jobTitle")),
+            t("meta.description"),
+        )
+    });
     let keywords = CONFIG.keywords.join(", ");
     // The generated 1200×630 card, not the favicon: every consumer of these tags
     // — Facebook, LinkedIn, Slack, X — refuses SVG, so pointing at one produced a
@@ -117,10 +134,11 @@ fn SiteHead(lang: String) -> Element {
     let image = format!("{}/{}", CONFIG.url, OG_IMAGE_FILE);
     let (image_width, image_height) = OG_IMAGE_SIZE;
     let og_locale = language_or_default(&lang).og_locale;
+    let alternate_locales = alternate_locales(og_locale);
 
     rsx! {
         // Core description / indexing hints.
-        Meta { name: "description", content: CONFIG.description }
+        Meta { name: "description", content: description.clone() }
         Meta { name: "keywords", content: keywords }
         Meta { name: "author", content: CONFIG.full_name }
         Meta { name: "theme-color", content: "#0a0d14" }
@@ -128,26 +146,29 @@ fn SiteHead(lang: String) -> Element {
         // Open Graph (Facebook, LinkedIn, Slack, …).
         Meta { property: "og:type", content: "website" }
         Meta { property: "og:site_name", content: CONFIG.full_name }
-        Meta { property: "og:title", content: CONFIG.title }
-        Meta { property: "og:description", content: CONFIG.description }
+        Meta { property: "og:title", content: title.clone() }
+        Meta { property: "og:description", content: description.clone() }
         Meta { property: "og:url", content: CONFIG.url }
         Meta { property: "og:image", content: image.clone() }
         // Declared so a consumer can reserve the space before the bytes arrive;
         // both come from the constant the generator renders to.
         Meta { property: "og:image:width", content: image_width.to_string() }
         Meta { property: "og:image:height", content: image_height.to_string() }
-        Meta { property: "og:image:alt", content: CONFIG.title }
+        Meta { property: "og:image:alt", content: title.clone() }
         Meta { property: "og:image:type", content: "image/png" }
         Meta { property: "og:locale", content: og_locale }
+        for locale in alternate_locales {
+            Meta { key: "{locale}", property: "og:locale:alternate", content: locale }
+        }
 
         // Twitter / X card. `summary_large_image` rather than `summary`: the card
         // is the 1.91:1 shape that variant expects, and the small variant would
         // crop it to a square thumbnail.
         Meta { name: "twitter:card", content: "summary_large_image" }
-        Meta { name: "twitter:title", content: CONFIG.title }
-        Meta { name: "twitter:description", content: CONFIG.description }
+        Meta { name: "twitter:title", content: title.clone() }
+        Meta { name: "twitter:description", content: description }
         Meta { name: "twitter:image", content: image }
-        Meta { name: "twitter:image:alt", content: CONFIG.title }
+        Meta { name: "twitter:image:alt", content: title }
     }
 }
 
@@ -159,5 +180,24 @@ fn store_language(code: &str) {
         // A browser that refuses storage (private mode, a full quota) has nothing stored to
         // override the page, so there is nothing to correct.
         let _ = storage.set_item(LANG_STORAGE_KEY, code);
+    }
+}
+
+/// Returns the `og:locale` of every site language but `current`, for `og:locale:alternate`.
+fn alternate_locales(current: &str) -> impl Iterator<Item = &'static str> + '_ {
+    SITE_LANGUAGES
+        .iter()
+        .map(|language| language.og_locale)
+        .filter(move |locale| *locale != current)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::alternate_locales;
+
+    #[test]
+    fn the_alternates_are_every_other_language() {
+        assert_eq!(alternate_locales("de_DE").collect::<Vec<_>>(), ["en_US"]);
+        assert_eq!(alternate_locales("en_US").collect::<Vec<_>>(), ["de_DE"]);
     }
 }

@@ -1,4 +1,7 @@
 {
+  "meta": {
+    "description": "Tim Schönle — Senior Software Developer building scalable backend systems in Java, Rust and TypeScript, shipped end to end on Kubernetes."
+  },
   "common": {
     "country": "Germany",
     "region": "Baden-Württemberg",
