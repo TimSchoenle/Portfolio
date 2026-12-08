@@ -125,3 +125,15 @@ pub fn ChapterRail() -> Element {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::chapter_label;
+
+    #[test]
+    fn labels_the_hero_00_and_the_rest_with_roman_numerals() {
+        assert_eq!(chapter_label("identity"), "00");
+        assert_eq!(chapter_label("about"), "i");
+        assert_eq!(chapter_label("contact"), "v");
+    }
+}

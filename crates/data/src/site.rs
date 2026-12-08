@@ -191,3 +191,25 @@ pub const CONFIG: Config = Config {
     ],
     blacklisted_repos: &["TimSchoenle", "actions-testing"],
 };
+
+#[cfg(test)]
+mod tests {
+    use super::display_url;
+
+    #[test]
+    fn a_link_label_drops_the_scheme_a_leading_www_and_a_trailing_slash() {
+        assert_eq!(display_url("https://www.example.com/x/"), "example.com/x");
+        assert_eq!(display_url("http://example.com"), "example.com");
+        assert_eq!(display_url("example.com/"), "example.com");
+    }
+
+    /// Only a prefix counts: `www` inside a host and `https://` later in a path stay.
+    #[test]
+    fn a_link_label_keeps_what_only_looks_like_a_prefix() {
+        assert_eq!(display_url("https://wwwexample.com"), "wwwexample.com");
+        assert_eq!(
+            display_url("https://example.com/https://x"),
+            "example.com/https://x"
+        );
+    }
+}

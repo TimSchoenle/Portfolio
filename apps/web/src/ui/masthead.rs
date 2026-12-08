@@ -23,11 +23,17 @@ pub fn goto_section(on_home: bool, id: String) {
 }
 
 /// Reports whether a user agent string belongs to an Apple platform, whose keyboards have ⌘.
-#[cfg(any(feature = "web", test))]
+#[cfg(any(all(feature = "web", target_arch = "wasm32"), test))]
 fn is_apple_platform(user_agent: &str) -> bool {
     ["Macintosh", "Mac OS X", "iPhone", "iPad"]
         .iter()
         .any(|marker| user_agent.contains(marker))
+}
+
+/// Returns the palette shortcut as an Apple keyboard spells it, or else the translated `ctrl`
+/// spelling.
+fn shortcut_hint(apple: bool, ctrl: impl FnOnce() -> String) -> String {
+    if apple { "⌘K".to_owned() } else { ctrl() }
 }
 
 /// Renders the fixed top bar and raises `on_open_palette` when the palette trigger is clicked.
@@ -65,7 +71,7 @@ pub fn Masthead(on_open_palette: EventHandler<()>) -> Element {
     // the Mac spelling and the client corrects it after hydration. The other spelling is a
     // translation: German keyboards label the key "Strg".
     let apple = use_signal(|| true);
-    #[cfg(feature = "web")]
+    #[cfg(all(feature = "web", target_arch = "wasm32"))]
     {
         let mut apple = apple;
         use_effect(move || {
@@ -77,11 +83,7 @@ pub fn Masthead(on_open_palette: EventHandler<()>) -> Element {
             }
         });
     }
-    let shortcut = if apple() {
-        "⌘K".to_owned()
-    } else {
-        t("nav.shortcutCtrl")
-    };
+    let shortcut = shortcut_hint(apple(), || t("nav.shortcutCtrl"));
 
     let search_label = t("nav.search");
     let palette_title = t("nav.paletteTitle");
@@ -155,7 +157,13 @@ pub fn Masthead(on_open_palette: EventHandler<()>) -> Element {
 
 #[cfg(test)]
 mod tests {
-    use super::is_apple_platform;
+    use super::{is_apple_platform, shortcut_hint};
+
+    #[test]
+    fn the_hint_spells_the_shortcut_for_the_keyboard() {
+        assert_eq!(shortcut_hint(true, || "Strg K".to_owned()), "⌘K");
+        assert_eq!(shortcut_hint(false, || "Strg K".to_owned()), "Strg K");
+    }
 
     #[test]
     fn recognizes_apple_user_agents_only() {

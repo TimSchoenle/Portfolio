@@ -145,8 +145,12 @@ fn Terminal(typed: Signal<String>) -> Element {
     }
 }
 
+// The clipboard code below is gated on the wasm target as well as the feature, like
+// `crate::console`: `--all-features` enables `web` in a native build, where every `web_sys` call
+// panics.
+
 /// How long the outcome of a copy stays on the button before it reads "copy" again.
-#[cfg(feature = "web")]
+#[cfg(all(feature = "web", target_arch = "wasm32"))]
 const COPY_FEEDBACK_MS: u32 = 2400;
 
 /// Renders the button that copies the email address and reports, for a moment afterwards,
@@ -160,20 +164,16 @@ const COPY_FEEDBACK_MS: u32 = 2400;
 fn CopyEmailButton(idle: String, copied: String, failed: String) -> Element {
     // The outcome of the last copy while it is on show: `None` at rest, then whether it worked.
     let outcome = use_signal(|| None::<bool>);
-    let label = match outcome() {
-        None => idle,
-        Some(true) => copied,
-        Some(false) => failed,
-    };
+    let label = copy_label(outcome(), idle, copied, failed);
     // Counts clicks, so the timer of an earlier copy does not clear the outcome of a later one.
-    #[cfg(feature = "web")]
+    #[cfg(all(feature = "web", target_arch = "wasm32"))]
     let attempts = use_hook(|| std::rc::Rc::new(std::cell::Cell::new(0u32)));
     rsx! {
         button {
             r#type: "button",
             class: "btn-accent",
             onclick: move |_| {
-                #[cfg(feature = "web")]
+                #[cfg(all(feature = "web", target_arch = "wasm32"))]
                 {
                     let mut outcome = outcome;
                     let attempt = attempts.get().wrapping_add(1);
@@ -193,10 +193,19 @@ fn CopyEmailButton(idle: String, copied: String, failed: String) -> Element {
     }
 }
 
+/// Picks the copy button's label: `idle` at rest, then `copied` or `failed` for the last outcome.
+fn copy_label(outcome: Option<bool>, idle: String, copied: String, failed: String) -> String {
+    match outcome {
+        None => idle,
+        Some(true) => copied,
+        Some(false) => failed,
+    }
+}
+
 /// Copies the email address to the clipboard and reports whether it worked.
 // `navigator.clipboard` is undefined outside a secure context and in browsers without the API,
 // where calling `writeText` on it would throw through this future instead of failing it.
-#[cfg(feature = "web")]
+#[cfg(all(feature = "web", target_arch = "wasm32"))]
 async fn copy_email() -> bool {
     let Some(win) = web_sys::window() else {
         return false;
@@ -309,6 +318,34 @@ fn use_type_in(typed: Signal<String>, section_el: Signal<Option<web_sys::Element
 mod tests {
     use super::*;
     use crate::ui::test_render::{render, text};
+
+    #[test]
+    fn the_copy_button_names_each_outcome() {
+        let label = |outcome| {
+            copy_label(
+                outcome,
+                "copy".to_owned(),
+                "copied".to_owned(),
+                "failed".to_owned(),
+            )
+        };
+        assert_eq!(label(None), "copy");
+        assert_eq!(label(Some(true)), "copied");
+        assert_eq!(label(Some(false)), "failed");
+    }
+
+    /// The button rests on "copy", inside the live region that announces the outcome later.
+    #[test]
+    fn the_copy_button_starts_idle_in_a_live_region() {
+        let html = render("en", || rsx! { Contact {} });
+        let idle = text("en", "contact.copy");
+        assert!(
+            html.contains(&format!(
+                r#"<span class="mono" aria-live="polite">{idle}</span>"#
+            )),
+            "{html}"
+        );
+    }
 
     #[test]
     fn links_the_address_and_types_the_full_command_on_the_server() {
