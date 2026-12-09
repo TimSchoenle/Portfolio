@@ -1,5 +1,20 @@
 # Changelog
 
+## [3.3.1](https://github.com/TimSchoenle/Portfolio/compare/v3.3.0...v3.3.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **palette:** focus the search field so arrow keys move the selection ([#1456](https://github.com/TimSchoenle/Portfolio/issues/1456)) ([90fe139](https://github.com/TimSchoenle/Portfolio/commit/90fe139e5b75a52d51ded90348ba08d7e51da894))
+* **web:** stop in-page section anchors from resetting the scroll ([#1455](https://github.com/TimSchoenle/Portfolio/issues/1455)) ([bf419ba](https://github.com/TimSchoenle/Portfolio/commit/bf419ba0e5cfcb793aadf1d416595acac15d2ae7))
+
+
+### Dependencies
+
+* **deps:** update rust crate jsonschema to 0.65 ([#1447](https://github.com/TimSchoenle/Portfolio/issues/1447)) ([3fc1605](https://github.com/TimSchoenle/Portfolio/commit/3fc160592bfd5848895ab2eb7b2f3091f5245a4a))
+* **deps:** update rust crate serde to v1.0.230 ([#1454](https://github.com/TimSchoenle/Portfolio/issues/1454)) ([a871cb5](https://github.com/TimSchoenle/Portfolio/commit/a871cb5bd702e05effd77065bf5ff39c062c4e2c))
+* **deps:** update terrace-config and terrace-legal ([#1449](https://github.com/TimSchoenle/Portfolio/issues/1449)) ([6830b4a](https://github.com/TimSchoenle/Portfolio/commit/6830b4ab25dd09ad37dea2aa33df2ea9fccb63ca))
+
 ## [3.3.0](https://github.com/TimSchoenle/Portfolio/compare/v3.2.5...v3.3.0) (2026-12-08)
 
 
