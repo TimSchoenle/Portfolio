@@ -46,6 +46,35 @@ mod route {
     }
 }
 
+/// Remembers the last route the shell rendered, to tell a navigation to another page from a
+/// change of the URL's fragment alone.
+// Kept apart from the effect so the decision is testable without a browser, like `FrameSlot` in
+// `hooks.rs`.
+#[cfg(any(feature = "web", test))]
+struct RouteTracker<R>(std::cell::RefCell<Option<R>>);
+
+#[cfg(any(feature = "web", test))]
+impl<R> Default for RouteTracker<R> {
+    fn default() -> Self {
+        Self(std::cell::RefCell::new(None))
+    }
+}
+
+#[cfg(any(feature = "web", test))]
+impl<R: PartialEq> RouteTracker<R> {
+    /// Records `route` and reports whether it differs from the one recorded before.
+    ///
+    /// The first route is hydration rather than a navigation, so it reports `false`: the browser
+    /// has already placed the page where the URL asked (a `#experience` deep link, or the position
+    /// restored after a reload).
+    fn changed(&self, route: R) -> bool {
+        match self.0.replace(Some(route)) {
+            None => false,
+            Some(previous) => self.0.borrow().as_ref() != Some(&previous),
+        }
+    }
+}
+
 /// The id of the `<main>` landmark every page renders into, which the skip link targets.
 const CONTENT_ID: &str = "content";
 
@@ -113,17 +142,15 @@ fn Shell() -> Element {
 
         // Reset scroll to the top on every route change (an SPA keeps the old
         // position otherwise). Reading `current()` subscribes this effect to
-        // navigations, so it re-runs whenever the route changes.
+        // navigations, so it re-runs whenever the history entry changes.
         //
-        // Not on the first run, which is hydration rather than a navigation: the
-        // browser has already placed the page where the URL asked — a `#experience`
-        // deep link, or the position restored after a reload — and resetting it
-        // would throw that away.
+        // Only when the route itself differs: following an in-page `#section` anchor (the
+        // chapter rail, the hero's scroll cue) also re-runs the effect with the same `Home`
+        // route, and a reset there cut the anchor's smooth scroll short and sent the page up.
         let router = router();
-        let hydrated: Rc<std::cell::Cell<bool>> = use_hook(|| Rc::new(std::cell::Cell::new(false)));
+        let last_route: Rc<RouteTracker<Route>> = use_hook(|| Rc::new(RouteTracker::default()));
         use_effect(move || {
-            let _: Route = router.current();
-            if !hydrated.replace(true) {
+            if !last_route.changed(router.current()) {
                 return;
             }
             if let Some(win) = web_sys::window() {
@@ -157,5 +184,50 @@ fn Shell() -> Element {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Route, RouteTracker};
+
+    /// Hydration is not a navigation: resetting the scroll there would lose a deep link.
+    #[test]
+    fn the_first_route_is_not_a_change() {
+        let tracker = RouteTracker::default();
+        assert!(!tracker.changed("home"));
+    }
+
+    /// Following a `#section` anchor re-emits the same route, which must not reset the scroll.
+    #[test]
+    fn the_same_route_again_is_not_a_change() {
+        let tracker = RouteTracker::default();
+        tracker.changed("home");
+        assert!(!tracker.changed("home"));
+        assert!(!tracker.changed("home"));
+    }
+
+    #[test]
+    fn another_route_is_a_change_and_becomes_the_last() {
+        let tracker = RouteTracker::default();
+        tracker.changed("home");
+        assert!(tracker.changed("licenses"));
+        assert!(!tracker.changed("licenses"));
+        assert!(tracker.changed("home"));
+    }
+
+    /// Two legal documents are two pages, even though the variant is the same.
+    #[test]
+    fn a_route_with_other_parameters_is_a_change() {
+        let tracker = RouteTracker::default();
+        tracker.changed(Route::LegalDocument {
+            slug: "imprint".to_owned(),
+        });
+        assert!(tracker.changed(Route::LegalDocument {
+            slug: "privacy".to_owned()
+        }));
+        assert!(!tracker.changed(Route::LegalDocument {
+            slug: "privacy".to_owned()
+        }));
     }
 }
