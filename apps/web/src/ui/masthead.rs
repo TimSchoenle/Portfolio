@@ -92,7 +92,18 @@ pub fn Masthead(on_open_palette: EventHandler<()>) -> Element {
     rsx! {
         header { class: "masthead",
             div { class: "masthead-left",
-                Link { to: Route::Home {}, class: "logo-mark",
+                // On the home page the push changes no route, so the shell's reset (which runs
+                // only on a real route change, see `RouteTracker`) leaves the scroll alone and the
+                // logo scrolls to the top itself. Off the home page that reset does it.
+                Link {
+                    to: Route::Home {},
+                    class: "logo-mark",
+                    onclick: move |_| {
+                        #[cfg(feature = "web")]
+                        if on_home && let Some(win) = web_sys::window() {
+                            win.scroll_to_with_x_and_y(0.0, 0.0);
+                        }
+                    },
                     img { class: "logo-img", src: "/favicon.svg", alt: "{CONFIG.full_name}", width: "28", height: "28" }
                 }
             }
