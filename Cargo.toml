@@ -116,6 +116,8 @@ web-sys = { version = "0.3", features = [
     "Storage",
     "ScrollIntoViewOptions",
     "ScrollBehavior",
+    # The command palette keeps the highlighted option in view with `block: nearest`.
+    "ScrollLogicalPosition",
     "DomTokenList",
     "AddEventListenerOptions",
     "WheelEvent",
