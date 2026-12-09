@@ -106,6 +106,17 @@ pub fn CommandPalette(repos: ReposState, on_close: EventHandler<()>) -> Element 
                 // option is announced through `aria-activedescendant` as the arrows move it.
                 input {
                     autofocus: true,
+                    // `autofocus` alone is not enough: a browser honours it on an inserted
+                    // element only while nothing else holds focus, so after the trigger button
+                    // was clicked, or on any later open, focus stayed on the page and the arrow
+                    // keys scrolled it instead of moving the selection.
+                    onmounted: move |e| async move {
+                        if let Err(err) = e.set_focus(true).await {
+                            crate::console::warn(format_args!(
+                                "the command palette could not focus its search field: {err}"
+                            ));
+                        }
+                    },
                     role: "combobox",
                     "aria-expanded": "true",
                     "aria-controls": "cmdk-list",
@@ -274,11 +285,15 @@ fn on_search_key(
     match e.key() {
         Key::ArrowDown => {
             e.prevent_default();
-            selected.set((selected() + 1) % n);
+            let next = (selected() + 1) % n;
+            selected.set(next);
+            reveal_option(next);
         }
         Key::ArrowUp => {
             e.prevent_default();
-            selected.set((selected() + n - 1) % n);
+            let next = (selected() + n - 1) % n;
+            selected.set(next);
+            reveal_option(next);
         }
         Key::Enter => {
             e.prevent_default();
@@ -289,6 +304,25 @@ fn on_search_key(
         Key::Escape => on_close.call(()),
         _ => {}
     }
+}
+
+/// Scrolls the option at flat index `index` into view inside the result list, and does nothing
+/// outside the wasm client.
+///
+/// `nearest` moves the list only when the option is outside it, so the selection never leaves the
+/// visible part of the list as the arrows walk past its edge.
+fn reveal_option(index: usize) {
+    #[cfg(all(feature = "web", target_arch = "wasm32"))]
+    if let Some(el) = web_sys::window()
+        .and_then(|w| w.document())
+        .and_then(|d| d.get_element_by_id(&format!("cmdk-opt-{index}")))
+    {
+        let options = web_sys::ScrollIntoViewOptions::new();
+        options.set_block(web_sys::ScrollLogicalPosition::Nearest);
+        el.scroll_into_view_with_scroll_into_view_options(&options);
+    }
+    #[cfg(not(all(feature = "web", target_arch = "wasm32")))]
+    let _ = index;
 }
 
 /// Groups entries by `group` in the order each group first appears, keeping every entry's flat

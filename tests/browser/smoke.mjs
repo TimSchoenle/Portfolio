@@ -62,8 +62,60 @@ async function check(browser, label, path, locale, expectedLang, storedLang) {
   }
 }
 
+/**
+ * Opens the palette a second time on one page and presses the arrow keys. A browser honours
+ * `autofocus` on an inserted element only once per page, so the second open is the one that left
+ * focus on the page and let the arrows scroll it instead of moving the selection.
+ */
+async function checkPaletteArrows(browser) {
+  const label = "palette arrows";
+  const { context, page, errors, palette } = await open(browser, "/", "en-US");
+  try {
+    if (!palette) {
+      fail(`${label}: the palette never opened`);
+      return;
+    }
+    await page.keyboard.press("Control+k");
+    // Focus arrives from the field's mount handler after the modal is in the DOM, so wait for
+    // focus itself; a regression times out here instead of racing the first key press.
+    const focused = await page
+      .waitForFunction(
+        () => document.activeElement?.getAttribute("role") === "combobox",
+        null,
+        { timeout: 5_000 },
+      )
+      .then(() => true)
+      .catch(() => false);
+    for (const error of errors) fail(`${label}: ${error}`);
+    if (!focused) {
+      fail(`${label}: the search field never took focus on the second open`);
+      return;
+    }
+    const before = await page.evaluate(() => window.scrollY);
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    const state = await page.evaluate(() => ({
+      focused: document.activeElement?.getAttribute("role"),
+      active: document.querySelector('[role="combobox"]')?.getAttribute("aria-activedescendant"),
+      scrollY: window.scrollY,
+    }));
+    if (state.focused !== "combobox") {
+      fail(`${label}: focus is on '${state.focused}', not the search field`);
+    } else if (state.active !== "cmdk-opt-2") {
+      fail(`${label}: the selection is '${state.active}' after two presses, not 'cmdk-opt-2'`);
+    } else if (state.scrollY !== before) {
+      fail(`${label}: the page scrolled from ${before} to ${state.scrollY}`);
+    } else {
+      console.log(`ok: ${label} move the selection, not the page`);
+    }
+  } finally {
+    await context.close();
+  }
+}
+
 const browser = await chromium.launch();
 try {
+  await checkPaletteArrows(browser);
   await check(browser, "English /", "/", "en-US", "en");
   // Twice in fresh contexts (no cookie): the second request is answered from the server's
   // page memo, whose render never ran — the case that used to hydrate a German page in English.
