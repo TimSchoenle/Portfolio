@@ -120,7 +120,7 @@ jobs:
       # job stays the cheap half — the labels an image actually carries are a question for a job
       # that has one.
       - name: Verify the configuration contract
-        uses: TimSchoenle/actions/actions/rust/config-contract@007ae8a761c2009c3489bad6ea20baf7df2c3906 # tag=actions-rust-config-contract-v2.0.12
+        uses: TimSchoenle/actions/actions/rust/config-contract@96e7d418d3210ad152af9cb3af87884949ff3529 # tag=actions-rust-config-contract-v2.0.13
         with:
           package: portfolio-config
           features: config-schema
@@ -167,13 +167,13 @@ jobs:
 
       - name: Collect the README payload
         id: readme-variables
-        uses: TimSchoenle/actions/actions/common/readme-variables@007ae8a761c2009c3489bad6ea20baf7df2c3906 # tag=actions-common-readme-variables-v2.1.12
+        uses: TimSchoenle/actions/actions/common/readme-variables@96e7d418d3210ad152af9cb3af87884949ff3529 # tag=actions-common-readme-variables-v2.1.13
         with:
           branch: ${{ github.event.repository.default_branch }}
           extra: ${{ steps.config-schema.outputs.variables }}
 
       - name: Verify README.md is current
-        uses: TimSchoenle/actions/actions/common/render-template@007ae8a761c2009c3489bad6ea20baf7df2c3906 # tag=actions-common-render-template-v3.0.12
+        uses: TimSchoenle/actions/actions/common/render-template@96e7d418d3210ad152af9cb3af87884949ff3529 # tag=actions-common-render-template-v3.0.13
         with:
           template: .github/templates/README.md.hbs
           output: README.md
@@ -186,7 +186,7 @@ jobs:
       # reports both.
       - name: Verify config.example.toml is current
         if: ${{ !cancelled() && steps.config-schema.outcome == 'success' }}
-        uses: TimSchoenle/actions/actions/common/render-template@007ae8a761c2009c3489bad6ea20baf7df2c3906 # tag=actions-common-render-template-v3.0.12
+        uses: TimSchoenle/actions/actions/common/render-template@96e7d418d3210ad152af9cb3af87884949ff3529 # tag=actions-common-render-template-v3.0.13
         with:
           template: .github/templates/config.example.toml.hbs
           output: config.example.toml
@@ -275,7 +275,7 @@ jobs:
           egress-policy: audit
 
       - name: Run Coverage
-        uses: TimSchoenle/actions/actions/rust/coverage-codecov@4b317a52f9db0db863efd057354526598a0b59a0 # tag=actions-rust-coverage-codecov-v2.1.9
+        uses: TimSchoenle/actions/actions/rust/coverage-codecov@96e7d418d3210ad152af9cb3af87884949ff3529 # tag=actions-rust-coverage-codecov-v2.1.10
         with:
           test_arguments: '--workspace --all-features'
           flags: rust
@@ -295,7 +295,7 @@ jobs:
           egress-policy: audit
 
       - name: Run Test
-        uses: TimSchoenle/actions/actions/rust/test@4b317a52f9db0db863efd057354526598a0b59a0 # tag=actions-rust-test-v2.0.9
+        uses: TimSchoenle/actions/actions/rust/test@96e7d418d3210ad152af9cb3af87884949ff3529 # tag=actions-rust-test-v2.0.10
 
   clippy:
     name: Clippy
