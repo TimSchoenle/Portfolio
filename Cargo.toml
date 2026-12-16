@@ -75,7 +75,7 @@ portfolio-server = { path = "crates/server" }
 
 # The layered configuration loader, pinned by tag so an update is a deliberate commit. Only
 # `loader` and `explain` are taken.
-terrace-config = { git = "https://github.com/TimSchoenle/terrace-config", tag = "v0.20.0", default-features = false, features = [
+terrace-config = { git = "https://github.com/TimSchoenle/terrace-config", tag = "v0.20.1", default-features = false, features = [
     "loader",
     "explain",
 ] }
