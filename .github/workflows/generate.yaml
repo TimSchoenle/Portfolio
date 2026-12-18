@@ -60,7 +60,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
 
       - name: Install pinned toolchain
-        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
 
       - name: Sync Cargo.lock with Cargo.toml
         run: cargo fetch
@@ -163,7 +163,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
 
       - name: Install pinned toolchain
-        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
 
       # One run, one payload, both templates. The names the templates read are declared beside
       # the schema that produces them (`--format variables` in `examples/config-schema.rs`), so
@@ -272,7 +272,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
 
       - name: Install pinned toolchain
-        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
 
       - name: Install just
         uses: taiki-e/install-action@288e746965032cfcc232e09af2daf5f23c14d780 # v2.86.1
@@ -357,7 +357,7 @@ jobs:
 
       # cargo-deny reads the graph through `cargo metadata`.
       - name: Install pinned toolchain
-        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
 
       # The release cargo-deny-action runs in security.yml: another release can disagree about which skip
       # entries are unnecessary.
