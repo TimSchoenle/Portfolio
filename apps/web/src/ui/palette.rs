@@ -12,7 +12,7 @@ use portfolio_data::{CONFIG, next_language, resume_file};
 use crate::embedded::repos::ReposState;
 use terrace_legal_dioxus::legal_title;
 
-use crate::i18n::{switch_language, use_i18n};
+use crate::i18n::{switch_language, use_i18n, use_t};
 use crate::legal::{LegalIndexes, SiteText, document_path, is_hosted};
 use crate::routes::Route;
 use crate::sections::{NAV_SECTIONS, section_num};
@@ -43,7 +43,7 @@ struct Entry {
 pub fn CommandPalette(repos: ReposState, on_close: EventHandler<()>) -> Element {
     let ctx = use_i18n();
     let i18n = ctx.i18n;
-    let t = move |k: &str| i18n.read().t(k);
+    let t = use_t();
     let navigator = use_navigator();
     #[cfg(feature = "web")]
     let on_home = matches!(use_route::<Route>(), Route::Home {});

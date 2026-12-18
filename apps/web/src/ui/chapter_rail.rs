@@ -6,54 +6,7 @@
 use dioxus::prelude::*;
 
 use crate::i18n::use_t;
-use crate::sections::{SECTIONS, section_id, section_index};
-
-/// Formats `n` as a lowercase roman numeral, such as `"iv"` for 4.
-fn to_roman(mut n: usize) -> String {
-    const TABLE: [(usize, &str); 13] = [
-        (1000, "m"),
-        (900, "cm"),
-        (500, "d"),
-        (400, "cd"),
-        (100, "c"),
-        (90, "xc"),
-        (50, "l"),
-        (40, "xl"),
-        (10, "x"),
-        (9, "ix"),
-        (5, "v"),
-        (4, "iv"),
-        (1, "i"),
-    ];
-    let mut out = String::new();
-    for (value, symbol) in TABLE {
-        while n >= value {
-            out.push_str(symbol);
-            n -= value;
-        }
-    }
-    out
-}
-
-/// Returns the rail label for `slug`: `"00"` for the identity hero, otherwise the roman numeral of
-/// its section number.
-fn chapter_label(slug: &str) -> String {
-    let n = section_index(slug);
-    if n == 0 {
-        "00".to_string()
-    } else {
-        to_roman(n)
-    }
-}
-
-/// Returns the anchor id for `slug`: `top` for the identity hero, otherwise its [`section_id`].
-fn chapter_id(slug: &str) -> String {
-    if slug == "identity" {
-        "top".to_string()
-    } else {
-        section_id(slug)
-    }
-}
+use crate::sections::{SECTIONS, chapter_id, chapter_label};
 
 /// The viewport narrowed to a 1% band at the 35% line, which the section under that line overlaps.
 #[cfg(feature = "web")]
@@ -105,17 +58,5 @@ pub fn ChapterRail() -> Element {
                 }
             })}
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::chapter_label;
-
-    #[test]
-    fn labels_the_hero_00_and_the_rest_with_roman_numerals() {
-        assert_eq!(chapter_label("identity"), "00");
-        assert_eq!(chapter_label("about"), "i");
-        assert_eq!(chapter_label("contact"), "v");
     }
 }

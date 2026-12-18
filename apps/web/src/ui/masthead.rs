@@ -3,7 +3,7 @@
 use dioxus::prelude::*;
 use portfolio_data::CONFIG;
 
-use crate::i18n::{switch_language, use_i18n};
+use crate::i18n::{switch_language, use_i18n, use_t};
 use crate::routes::Route;
 use crate::sections::{NAV_SECTIONS, section_id, section_num};
 use portfolio_data::{SITE_LANGUAGES, next_language};
@@ -44,7 +44,7 @@ fn shortcut_hint(apple: bool, ctrl: impl FnOnce() -> String) -> String {
 pub fn Masthead(on_open_palette: EventHandler<()>) -> Element {
     let ctx = use_i18n();
     let i18n = ctx.i18n;
-    let t = move |k: &str| i18n.read().t(k);
+    let t = use_t();
 
     let lang = i18n.read().get_current_language().to_string();
     let next_lang = next_language(&lang).code;
@@ -54,10 +54,7 @@ pub fn Masthead(on_open_palette: EventHandler<()>) -> Element {
     #[cfg(feature = "web")]
     use_effect(move || {
         let current = i18n.read().get_current_language().to_string();
-        if let Some(el) = web_sys::window()
-            .and_then(|w| w.document())
-            .and_then(|d| d.document_element())
-        {
+        if let Some(el) = crate::hooks::document().and_then(|d| d.document_element()) {
             let _ = el.set_attribute("lang", &current);
         }
     });
