@@ -3873,7 +3873,7 @@ dependencies = [
 
 [[package]]
 name = "portfolio-platform"
-version = "3.3.1"
+version = "3.3.2"
 
 [[package]]
 name = "portfolio-resume"

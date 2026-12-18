@@ -1,5 +1,25 @@
 # Changelog
 
+## [3.3.2](https://github.com/TimSchoenle/Portfolio/compare/v3.3.1...v3.3.2) (2026-12-18)
+
+
+### Performance Improvements
+
+* **web:** remove per-frame layout reads, dedupe helpers, Windows build and contrast fixes ([#1469](https://github.com/TimSchoenle/Portfolio/issues/1469)) ([546aad0](https://github.com/TimSchoenle/Portfolio/commit/546aad0083bc9da65f7f6495aa2ef38054fccc49))
+
+
+### Dependencies
+
+* **deps:** lock file maintenance ([#1435](https://github.com/TimSchoenle/Portfolio/issues/1435)) ([8788496](https://github.com/TimSchoenle/Portfolio/commit/878849689d38eb19042219df1484a9864192cb4a))
+* **deps:** update rust crate jsonschema to 0.66 ([#1463](https://github.com/TimSchoenle/Portfolio/issues/1463)) ([f0930ce](https://github.com/TimSchoenle/Portfolio/commit/f0930ce8e6667d2cc9e5eaa983502aa17f8eb952))
+* **deps:** update rust crate terrace-config to v0.20.1 ([#1465](https://github.com/TimSchoenle/Portfolio/issues/1465)) ([28f4c20](https://github.com/TimSchoenle/Portfolio/commit/28f4c205112652d708e9111e644e0a724e00b8df))
+* **deps:** update rust crate tokio to v1.54.2 ([#1461](https://github.com/TimSchoenle/Portfolio/issues/1461)) ([cd2ae9e](https://github.com/TimSchoenle/Portfolio/commit/cd2ae9e86fe811cad87df59b177e6d761b7eddc1))
+* **deps:** update rust crate ureq to v3.6.0 ([#1448](https://github.com/TimSchoenle/Portfolio/issues/1448)) ([6a8a5af](https://github.com/TimSchoenle/Portfolio/commit/6a8a5af76481c156131c8063bbee86cc6f98b1e6))
+* **deps:** update rust:1.100-slim docker digest to 996ea1f ([fadd6b2](https://github.com/TimSchoenle/Portfolio/commit/fadd6b2848201d1f29b02007a82d9c8b582c7f55))
+* **deps:** update terrace-config and terrace-legal to v0.5.1 ([#1471](https://github.com/TimSchoenle/Portfolio/issues/1471)) ([bbceab6](https://github.com/TimSchoenle/Portfolio/commit/bbceab626886a9e350849daa1b66fb26aeadfbde))
+* **deps:** update tokio-tracing monorepo ([10beebf](https://github.com/TimSchoenle/Portfolio/commit/10beebfb02d9e9bbd85bddc900901f5db3a98572))
+* **deps:** update tokio-tracing monorepo ([#1468](https://github.com/TimSchoenle/Portfolio/issues/1468)) ([10beebf](https://github.com/TimSchoenle/Portfolio/commit/10beebfb02d9e9bbd85bddc900901f5db3a98572))
+
 ## [3.3.1](https://github.com/TimSchoenle/Portfolio/compare/v3.3.0...v3.3.1) (2026-12-09)
 
 
