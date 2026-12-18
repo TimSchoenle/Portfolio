@@ -55,24 +55,9 @@ fn chapter_id(slug: &str) -> String {
     }
 }
 
-/// Returns the furthest chapter whose section has scrolled past the 35% viewport line, or `0`
-/// until the DOM is laid out.
+/// The viewport narrowed to a 1% band at the 35% line, which the section under that line overlaps.
 #[cfg(feature = "web")]
-fn active_chapter() -> usize {
-    let Some(doc) = web_sys::window().and_then(|w| w.document()) else {
-        return 0;
-    };
-    let viewport = crate::hooks::viewport_height();
-    let mut current = 0;
-    for (i, (slug, _)) in SECTIONS.iter().enumerate() {
-        if let Some(el) = doc.get_element_by_id(&chapter_id(slug))
-            && el.get_bounding_client_rect().top() <= viewport * 0.35
-        {
-            current = i;
-        }
-    }
-    current
-}
+const ACTIVE_BAND: &str = "-35% 0px -64% 0px";
 
 /// Renders the rail, whose dots are plain `#id` anchors that navigate without JavaScript.
 #[component]
@@ -84,25 +69,22 @@ pub fn ChapterRail() -> Element {
 
     #[cfg(feature = "web")]
     {
-        use crate::hooks::{FrameListenerGuard, add_window_listener_per_frame};
+        use crate::hooks::{InViewGuard, observe_band};
         use std::cell::RefCell;
         use std::rc::Rc;
 
         let mut active = active;
-        // Set the initial active chapter once mounted (the layout isn't ready at
-        // first render), then keep it in sync on scroll for the rail's lifetime.
-        //
-        // Coalesced onto the animation frame: `active_chapter` measures all six
-        // sections with `getBoundingClientRect`, and running that per scroll
-        // event forced a synchronous reflow many times per frame.
-        use_effect(move || active.set(active_chapter()));
-        let _listener: Rc<RefCell<Option<FrameListenerGuard>>> = use_hook(|| {
-            Rc::new(RefCell::new(add_window_listener_per_frame(
-                "scroll",
-                move || {
-                    active.set(active_chapter());
-                },
-            )))
+        // The browser reports when a section crosses the 35% line, so scrolling reads no layout.
+        // The observer also reports the section under the line when it starts, which sets the
+        // initial chapter. The signal is written only when the chapter changes.
+        let guard: Rc<RefCell<Option<InViewGuard>>> = use_hook(|| Rc::new(RefCell::new(None)));
+        use_effect(move || {
+            let ids: Vec<String> = SECTIONS.iter().map(|(slug, _)| chapter_id(slug)).collect();
+            *guard.borrow_mut() = observe_band(&ids, ACTIVE_BAND, move |i| {
+                if *active.peek() != i {
+                    active.set(i);
+                }
+            });
         });
     }
 

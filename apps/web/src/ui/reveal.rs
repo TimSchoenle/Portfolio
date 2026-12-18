@@ -8,6 +8,30 @@
 
 use dioxus::prelude::*;
 
+/// Where a [`Reveal`] block is in its entrance.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum RevealPhase {
+    /// Fully visible with no animation: the server render, the first client render, blocks on
+    /// screen at mount, and everything under reduced motion.
+    #[default]
+    Visible,
+    /// Hidden, waiting to scroll into view.
+    Pre,
+    /// Animating in.
+    In,
+}
+
+impl RevealPhase {
+    /// Returns the CSS class this phase adds to the block, empty for [`Visible`](Self::Visible).
+    const fn class(self) -> &'static str {
+        match self {
+            Self::Visible => "",
+            Self::Pre => "reveal-pre",
+            Self::In => "reveal-in",
+        }
+    }
+}
+
 /// Wraps `children` so they fade in when scrolled to, `delay` milliseconds after the block
 /// above them.
 ///
@@ -18,7 +42,7 @@ pub fn Reveal(#[props(default = 0)] delay: u32, children: Element) -> Element {
     // Empty on the server and on the first client render (identical to the SSR
     // HTML, so hydration matches). The client may switch it to `reveal-pre`
     // (hidden) and then `reveal-in` (animating in) for below-the-fold blocks.
-    let phase = use_signal(String::new);
+    let phase = use_signal(RevealPhase::default);
 
     // The observed DOM node, captured from `onmounted` (client only).
     #[cfg(feature = "web")]
@@ -26,12 +50,15 @@ pub fn Reveal(#[props(default = 0)] delay: u32, children: Element) -> Element {
 
     #[cfg(feature = "web")]
     {
-        use crate::hooks::{InViewGuard, element_in_view, observe_once, prefers_reduced_motion};
+        use crate::hooks::{
+            SharedObserveGuard, element_in_view, observe_shared, prefers_reduced_motion,
+        };
         use std::cell::RefCell;
         use std::rc::Rc;
 
         // Kept for the component's lifetime; the observer disconnects on drop.
-        let guard: Rc<RefCell<Option<InViewGuard>>> = use_hook(|| Rc::new(RefCell::new(None)));
+        let guard: Rc<RefCell<Option<SharedObserveGuard>>> =
+            use_hook(|| Rc::new(RefCell::new(None)));
         let mut phase = phase;
 
         use_effect(move || {
@@ -41,16 +68,16 @@ pub fn Reveal(#[props(default = 0)] delay: u32, children: Element) -> Element {
             if prefers_reduced_motion() || element_in_view(&el, 0.9) {
                 return;
             }
-            phase.set("reveal-pre".to_string());
-            *guard.borrow_mut() = observe_once(&el, 0.12, move || {
-                phase.set("reveal-in".to_string());
+            phase.set(RevealPhase::Pre);
+            *guard.borrow_mut() = observe_shared(&el, move || {
+                phase.set(RevealPhase::In);
             });
         });
     }
 
     rsx! {
         div {
-            class: "reveal {phase}",
+            class: "reveal {phase().class()}",
             style: "transition-delay: {delay}ms",
             onmounted: move |e| {
                 #[cfg(feature = "web")]
@@ -65,5 +92,18 @@ pub fn Reveal(#[props(default = 0)] delay: u32, children: Element) -> Element {
             },
             {children}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::RevealPhase;
+
+    #[test]
+    fn the_default_phase_adds_no_class_so_ssr_html_is_unchanged() {
+        assert_eq!(RevealPhase::default(), RevealPhase::Visible);
+        assert_eq!(RevealPhase::Visible.class(), "");
+        assert_eq!(RevealPhase::Pre.class(), "reveal-pre");
+        assert_eq!(RevealPhase::In.class(), "reveal-in");
     }
 }

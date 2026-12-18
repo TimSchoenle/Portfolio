@@ -126,6 +126,17 @@ impl SnapGate {
     }
 }
 
+/// Reports whether a wheel step could possibly snap, judged from the scroll offset and delta
+/// alone.
+///
+/// A step failing this needs none of the costlier reads (`document_top`, `modal_open`), which is
+/// nearly every wheel event of ordinary scrolling.
+#[cfg(any(feature = "web", test))]
+fn may_snap(scroll_y: f64, viewport_height: f64, delta_y: f64) -> bool {
+    let half = viewport_height * 0.5;
+    (delta_y > 0.0 && scroll_y < half) || (delta_y < 0.0 && scroll_y > half)
+}
+
 /// How long after a snap another one is suppressed, so the trailing momentum of the same gesture
 /// does not immediately snap back.
 #[cfg(feature = "web")]
@@ -152,12 +163,16 @@ fn use_boundary_snap(about_id: String) {
             let Some(wheel) = e.dyn_ref::<web_sys::WheelEvent>() else {
                 return;
             };
-            let (scroll_y, viewport_height) = (scroll_y(), viewport_height());
+            let (scroll_y, viewport_height, delta_y) =
+                (scroll_y(), viewport_height(), wheel.delta_y());
+            if wheel.ctrl_key() || !may_snap(scroll_y, viewport_height, delta_y) {
+                return;
+            }
             let step = WheelStep {
                 scroll_y,
                 viewport_height,
                 about_top: document_top(&about_id).unwrap_or(viewport_height),
-                delta_y: wheel.delta_y(),
+                delta_y,
                 ctrl: wheel.ctrl_key(),
                 reduced_motion: prefers_reduced_motion(),
                 modal_open: modal_open(),
@@ -247,7 +262,7 @@ pub fn Hero() -> Element {
 
 #[cfg(test)]
 mod tests {
-    use super::{BoundarySnap, SnapGate, WheelStep};
+    use super::{BoundarySnap, SnapGate, WheelStep, may_snap};
 
     const VH: f64 = 800.0;
 
@@ -370,6 +385,19 @@ mod tests {
             .collect();
         let expected = format!("{}.", portfolio_data::CONFIG.full_name);
         assert_eq!(text, expected);
+    }
+
+    #[test]
+    fn the_cheap_precheck_never_rejects_a_step_that_snaps() {
+        for scroll_y in [0.0, 100.0, 399.0, 400.0, 401.0, VH, VH * 1.3, VH * 3.0] {
+            for delta_y in [-100.0, 0.0, 100.0] {
+                if snap(scroll_y, delta_y).is_some() {
+                    assert!(may_snap(scroll_y, VH, delta_y), "{scroll_y} {delta_y}");
+                }
+            }
+        }
+        assert!(!may_snap(VH * 3.0, VH, 100.0));
+        assert!(!may_snap(0.0, VH, 0.0));
     }
 
     /// Only a snap takes the lock, so ordinary scrolling never blocks the next one.
