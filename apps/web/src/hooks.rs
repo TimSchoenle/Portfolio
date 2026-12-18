@@ -19,13 +19,20 @@ use web_sys::wasm_bindgen::{JsCast, JsValue};
 /// The hero's boundary snap and the reveal and type-in entrance animations are skipped when
 /// this holds. The snap reads it per wheel step, so a change after load applies there.
 pub fn prefers_reduced_motion() -> bool {
-    web_sys::window()
-        .and_then(|w| {
+    thread_local! {
+        // `MediaQueryList::matches` is live, so one cached list sees later changes too.
+        static QUERY: Option<web_sys::MediaQueryList> = web_sys::window().and_then(|w| {
             w.match_media("(prefers-reduced-motion: reduce)")
                 .ok()
                 .flatten()
-        })
-        .is_some_and(|m| m.matches())
+        });
+    }
+    QUERY.with(|q| q.as_ref().is_some_and(web_sys::MediaQueryList::matches))
+}
+
+/// Returns the current `document`, or `None` outside a browser window.
+pub fn document() -> Option<web_sys::Document> {
+    web_sys::window()?.document()
 }
 
 /// Returns the current viewport height in CSS pixels, or `800.0` when it cannot be read.
@@ -45,8 +52,7 @@ pub fn scroll_y() -> f64 {
 
 /// Reports whether a modal dialog (`aria-modal="true"`), such as the command palette, is open.
 pub fn modal_open() -> bool {
-    web_sys::window()
-        .and_then(|w| w.document())
+    document()
         .and_then(|d| d.query_selector("[aria-modal='true']").ok().flatten())
         .is_some()
 }
@@ -54,7 +60,7 @@ pub fn modal_open() -> bool {
 /// Returns the top edge of the element with the given id in document coordinates, in CSS pixels,
 /// or `None` when there is no such element.
 pub fn document_top(id: &str) -> Option<f64> {
-    let el = web_sys::window()?.document()?.get_element_by_id(id)?;
+    let el = document()?.get_element_by_id(id)?;
     Some(el.get_bounding_client_rect().top() + scroll_y())
 }
 
@@ -68,10 +74,7 @@ pub fn element_in_view(el: &web_sys::Element, ratio: f64) -> bool {
 
 /// Scrolls to the element with the given id, smoothly through the page's CSS `scroll-behavior`.
 pub fn scroll_to(id: &str) {
-    if let Some(el) = web_sys::window()
-        .and_then(|w| w.document())
-        .and_then(|d| d.get_element_by_id(id))
-    {
+    if let Some(el) = document().and_then(|d| d.get_element_by_id(id)) {
         el.scroll_into_view();
     }
 }
@@ -133,6 +136,154 @@ pub fn observe_once(
     Some(InViewGuard {
         observer,
         _on_intersect: on_intersect,
+    })
+}
+
+/// Calls `on_active(i)` whenever the element with id `ids[i]` starts overlapping a thin band of
+/// the viewport, `root_margin` being the margin that narrows the viewport to that band.
+///
+/// It replaces reading every element's position on each scroll frame: the browser reports the
+/// crossings itself. The guard disconnects on drop.
+pub fn observe_band(
+    ids: &[String],
+    root_margin: &str,
+    mut on_active: impl FnMut(usize) + 'static,
+) -> Option<InViewGuard> {
+    let doc = document()?;
+    let on_intersect = Closure::<dyn FnMut(js_sys::Array)>::new({
+        let ids = ids.to_owned();
+        move |entries: js_sys::Array| {
+            for entry in entries.iter() {
+                let entry: web_sys::IntersectionObserverEntry = entry.unchecked_into();
+                if !entry.is_intersecting() {
+                    continue;
+                }
+                let id = entry.target().id();
+                if let Some(i) = ids.iter().position(|candidate| *candidate == id) {
+                    on_active(i);
+                }
+            }
+        }
+    });
+    let init = web_sys::IntersectionObserverInit::new();
+    init.set_root_margin(root_margin);
+    let observer = web_sys::IntersectionObserver::new_with_options(
+        on_intersect.as_ref().unchecked_ref(),
+        &init,
+    )
+    .ok()?;
+    for id in ids {
+        if let Some(el) = doc.get_element_by_id(id) {
+            observer.observe(&el);
+        }
+    }
+    Some(InViewGuard {
+        observer,
+        _on_intersect: on_intersect,
+    })
+}
+
+/// Intersection threshold of the shared observer behind [`observe_shared`].
+const SHARED_THRESHOLD: f64 = 0.12;
+
+type SharedTargets = Rc<RefCell<Vec<(web_sys::Element, Box<dyn FnMut()>)>>>;
+
+/// One `IntersectionObserver` serving every [`observe_shared`] target.
+struct SharedObserver {
+    observer: web_sys::IntersectionObserver,
+    targets: SharedTargets,
+    _on_intersect: Closure<dyn FnMut(js_sys::Array)>,
+}
+
+thread_local! {
+    static SHARED: RefCell<Option<Rc<SharedObserver>>> = const { RefCell::new(None) };
+}
+
+fn shared_observer() -> Option<Rc<SharedObserver>> {
+    SHARED.with(|slot| {
+        if let Some(existing) = slot.borrow().as_ref() {
+            return Some(existing.clone());
+        }
+        let targets: SharedTargets = Rc::new(RefCell::new(Vec::new()));
+        let observer_slot: Rc<RefCell<Option<web_sys::IntersectionObserver>>> =
+            Rc::new(RefCell::new(None));
+        let on_intersect = {
+            let targets = targets.clone();
+            let observer_slot = observer_slot.clone();
+            Closure::<dyn FnMut(js_sys::Array)>::new(move |entries: js_sys::Array| {
+                for entry in entries.iter() {
+                    let entry: web_sys::IntersectionObserverEntry = entry.unchecked_into();
+                    if !entry.is_intersecting() {
+                        continue;
+                    }
+                    let target = entry.target();
+                    // Take the entry out before calling so the callback may observe or drop.
+                    let fired = {
+                        let mut list = targets.borrow_mut();
+                        list.iter()
+                            .position(|(el, _)| *el == target)
+                            .map(|i| list.swap_remove(i))
+                    };
+                    if let Some((el, mut on_enter)) = fired {
+                        if let Some(obs) = observer_slot.borrow().as_ref() {
+                            obs.unobserve(&el);
+                        }
+                        on_enter();
+                    }
+                }
+            })
+        };
+        let init = web_sys::IntersectionObserverInit::new();
+        init.set_threshold(&JsValue::from_f64(SHARED_THRESHOLD));
+        let observer = web_sys::IntersectionObserver::new_with_options(
+            on_intersect.as_ref().unchecked_ref(),
+            &init,
+        )
+        .ok()?;
+        *observer_slot.borrow_mut() = Some(observer.clone());
+        let shared = Rc::new(SharedObserver {
+            observer,
+            targets,
+            _on_intersect: on_intersect,
+        });
+        *slot.borrow_mut() = Some(shared.clone());
+        Some(shared)
+    })
+}
+
+/// Stops watching the element [`observe_shared`] registered when dropped.
+pub struct SharedObserveGuard {
+    shared: Rc<SharedObserver>,
+    el: web_sys::Element,
+}
+
+impl Drop for SharedObserveGuard {
+    fn drop(&mut self) {
+        self.shared.observer.unobserve(&self.el);
+        self.shared
+            .targets
+            .borrow_mut()
+            .retain(|(el, _)| *el != self.el);
+    }
+}
+
+/// Calls `on_enter` once, the first time `el` is about 12% visible, using one observer shared by
+/// all callers instead of one per element.
+///
+/// The element is unobserved as soon as it fires. Store the guard for the element's lifetime.
+pub fn observe_shared(
+    el: &web_sys::Element,
+    on_enter: impl FnMut() + 'static,
+) -> Option<SharedObserveGuard> {
+    let shared = shared_observer()?;
+    shared
+        .targets
+        .borrow_mut()
+        .push((el.clone(), Box::new(on_enter)));
+    shared.observer.observe(el);
+    Some(SharedObserveGuard {
+        shared,
+        el: el.clone(),
     })
 }
 
@@ -235,6 +386,8 @@ impl Drop for FrameListenerGuard {
 // (`getBoundingClientRect`, `scrollY`) or write signals force a synchronous reflow and a re-render
 // each time they do. Coalescing onto the frame means at most one such pass per painted frame,
 // which is the most the user can perceive anyway.
+// Currently unused: the chapter rail that needed it now observes with `observe_band`.
+#[allow(dead_code)]
 pub fn add_window_listener_per_frame(
     event: &'static str,
     handler: impl FnMut() + 'static,
@@ -300,9 +453,7 @@ pub fn trap_tab_focus(container: &web_sys::Element, shift: bool) -> bool {
     let (Some(first), Some(last)) = (focusable.first(), focusable.last()) else {
         return false;
     };
-    let active = web_sys::window()
-        .and_then(|w| w.document())
-        .and_then(|d| d.active_element());
+    let active = document().and_then(|d| d.active_element());
 
     // Wrap only at the ends; in between, the browser's own order is correct.
     let target = match active {

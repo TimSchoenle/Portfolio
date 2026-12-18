@@ -7,7 +7,7 @@ use terrace_legal_dioxus::legal_title;
 use terrace_legal_model::LegalIndexEntry;
 
 use crate::clock::current_year;
-use crate::i18n::use_i18n;
+use crate::i18n::{use_i18n, use_t};
 use crate::legal::{SiteText, is_hosted, use_legal_entries};
 use crate::routes::Route;
 use crate::ui::external_link::ExternalLink;
@@ -19,7 +19,7 @@ use crate::ui::external_link::ExternalLink;
 #[component]
 pub fn Footer() -> Element {
     let i18n = use_i18n().i18n;
-    let t = move |k: &str| i18n.read().t(k);
+    let t = use_t();
     let lang = i18n.read().get_current_language().to_string();
     let legal = use_legal_entries(&lang);
     let text = SiteText::new(i18n);

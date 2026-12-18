@@ -106,7 +106,7 @@ fn RadarReadout(hovered: Signal<Option<Skill>>) -> Element {
                 div { class: "text-fg text-base font-semibold", "{s.name}" }
                 span { class: "mono text-muted", {confidence_label(i18n, &s)} }
             } else {
-                span { class: "mono text-muted opacity-50", {i18n.read().t("skills.hoverHint")} }
+                span { class: "mono text-muted", {i18n.read().t("skills.hoverHint")} }
             }
         }
     }

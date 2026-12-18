@@ -9,7 +9,7 @@ use dioxus::prelude::*;
 use portfolio_data::{CONFIG, display_url, language_or_default};
 
 use crate::embedded::resume::load_resume_fingerprints;
-use crate::i18n::use_i18n;
+use crate::i18n::{use_i18n, use_t};
 use crate::sections::{section_id, section_label};
 use crate::ui::external_link::ExternalLink;
 use crate::ui::reveal::Reveal;
@@ -19,7 +19,7 @@ use crate::ui::section_header::{LegacyAnchor, SectionHeader};
 #[component]
 pub fn Contact() -> Element {
     let i18n = use_i18n().i18n;
-    let t = move |k: &str| i18n.read().t(k);
+    let t = use_t();
     let fingerprints = load_resume_fingerprints();
 
     let lang = i18n.read().get_current_language().to_string();

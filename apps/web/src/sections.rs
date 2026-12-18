@@ -45,6 +45,52 @@ pub fn section_id(slug: &str) -> String {
     slug.to_owned()
 }
 
+/// Returns the anchor id of the element a rail dot or nav link targets: `top` for the identity
+/// hero, which is the page top, otherwise the [`section_id`].
+pub fn chapter_id(slug: &str) -> String {
+    if slug == "identity" {
+        "top".to_owned()
+    } else {
+        section_id(slug)
+    }
+}
+
+/// Formats `n` as a lowercase roman numeral, such as `"iv"` for 4.
+fn to_roman(mut n: usize) -> String {
+    const TABLE: [(usize, &str); 13] = [
+        (1000, "m"),
+        (900, "cm"),
+        (500, "d"),
+        (400, "cd"),
+        (100, "c"),
+        (90, "xc"),
+        (50, "l"),
+        (40, "xl"),
+        (10, "x"),
+        (9, "ix"),
+        (5, "v"),
+        (4, "iv"),
+        (1, "i"),
+    ];
+    let mut out = String::new();
+    for (value, symbol) in TABLE {
+        while n >= value {
+            out.push_str(symbol);
+            n -= value;
+        }
+    }
+    out
+}
+
+/// Returns the chapter rail label for `slug`: `"00"` for the identity hero, otherwise the roman
+/// numeral of its section number.
+pub fn chapter_label(slug: &str) -> String {
+    match section_index(slug) {
+        0 => "00".to_owned(),
+        n => to_roman(n),
+    }
+}
+
 /// Returns the numbered anchor id a section had before ids became slugs, such as `"s1"` for
 /// `"about"`.
 ///
@@ -71,7 +117,29 @@ pub(crate) const LEGACY_IDS: [(&str, &str); 5] = [
 mod tests {
     use std::collections::HashSet;
 
-    use super::{LEGACY_IDS, SECTIONS, legacy_section_id, section_id};
+    use super::{
+        LEGACY_IDS, SECTIONS, chapter_id, chapter_label, legacy_section_id, section_id, to_roman,
+    };
+
+    #[test]
+    fn labels_the_hero_00_and_the_rest_with_roman_numerals() {
+        assert_eq!(chapter_label("identity"), "00");
+        assert_eq!(chapter_label("about"), "i");
+        assert_eq!(chapter_label("contact"), "v");
+    }
+
+    #[test]
+    fn the_hero_anchors_at_top_and_other_chapters_at_their_section_id() {
+        assert_eq!(chapter_id("identity"), "top");
+        assert_eq!(chapter_id("work"), section_id("work"));
+    }
+
+    #[test]
+    fn roman_numerals_cover_subtractive_forms() {
+        assert_eq!(to_roman(4), "iv");
+        assert_eq!(to_roman(9), "ix");
+        assert_eq!(to_roman(14), "xiv");
+    }
 
     /// A renamed slug would leave its marker unrendered and its old links dead, and a legacy id
     /// equal to a current one would put two targets on the page.
