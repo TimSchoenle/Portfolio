@@ -6,73 +6,11 @@
 use dioxus::prelude::*;
 
 use crate::i18n::use_t;
-use crate::sections::{SECTIONS, section_id, section_index};
+use crate::sections::{SECTIONS, chapter_id, chapter_label};
 
-/// Formats `n` as a lowercase roman numeral, such as `"iv"` for 4.
-fn to_roman(mut n: usize) -> String {
-    const TABLE: [(usize, &str); 13] = [
-        (1000, "m"),
-        (900, "cm"),
-        (500, "d"),
-        (400, "cd"),
-        (100, "c"),
-        (90, "xc"),
-        (50, "l"),
-        (40, "xl"),
-        (10, "x"),
-        (9, "ix"),
-        (5, "v"),
-        (4, "iv"),
-        (1, "i"),
-    ];
-    let mut out = String::new();
-    for (value, symbol) in TABLE {
-        while n >= value {
-            out.push_str(symbol);
-            n -= value;
-        }
-    }
-    out
-}
-
-/// Returns the rail label for `slug`: `"00"` for the identity hero, otherwise the roman numeral of
-/// its section number.
-fn chapter_label(slug: &str) -> String {
-    let n = section_index(slug);
-    if n == 0 {
-        "00".to_string()
-    } else {
-        to_roman(n)
-    }
-}
-
-/// Returns the anchor id for `slug`: `top` for the identity hero, otherwise its [`section_id`].
-fn chapter_id(slug: &str) -> String {
-    if slug == "identity" {
-        "top".to_string()
-    } else {
-        section_id(slug)
-    }
-}
-
-/// Returns the furthest chapter whose section has scrolled past the 35% viewport line, or `0`
-/// until the DOM is laid out.
+/// The viewport narrowed to a 1% band at the 35% line, which the section under that line overlaps.
 #[cfg(feature = "web")]
-fn active_chapter() -> usize {
-    let Some(doc) = web_sys::window().and_then(|w| w.document()) else {
-        return 0;
-    };
-    let viewport = crate::hooks::viewport_height();
-    let mut current = 0;
-    for (i, (slug, _)) in SECTIONS.iter().enumerate() {
-        if let Some(el) = doc.get_element_by_id(&chapter_id(slug))
-            && el.get_bounding_client_rect().top() <= viewport * 0.35
-        {
-            current = i;
-        }
-    }
-    current
-}
+const ACTIVE_BAND: &str = "-35% 0px -64% 0px";
 
 /// Renders the rail, whose dots are plain `#id` anchors that navigate without JavaScript.
 #[component]
@@ -84,25 +22,22 @@ pub fn ChapterRail() -> Element {
 
     #[cfg(feature = "web")]
     {
-        use crate::hooks::{FrameListenerGuard, add_window_listener_per_frame};
+        use crate::hooks::{InViewGuard, observe_band};
         use std::cell::RefCell;
         use std::rc::Rc;
 
         let mut active = active;
-        // Set the initial active chapter once mounted (the layout isn't ready at
-        // first render), then keep it in sync on scroll for the rail's lifetime.
-        //
-        // Coalesced onto the animation frame: `active_chapter` measures all six
-        // sections with `getBoundingClientRect`, and running that per scroll
-        // event forced a synchronous reflow many times per frame.
-        use_effect(move || active.set(active_chapter()));
-        let _listener: Rc<RefCell<Option<FrameListenerGuard>>> = use_hook(|| {
-            Rc::new(RefCell::new(add_window_listener_per_frame(
-                "scroll",
-                move || {
-                    active.set(active_chapter());
-                },
-            )))
+        // The browser reports when a section crosses the 35% line, so scrolling reads no layout.
+        // The observer also reports the section under the line when it starts, which sets the
+        // initial chapter. The signal is written only when the chapter changes.
+        let guard: Rc<RefCell<Option<InViewGuard>>> = use_hook(|| Rc::new(RefCell::new(None)));
+        use_effect(move || {
+            let ids: Vec<String> = SECTIONS.iter().map(|(slug, _)| chapter_id(slug)).collect();
+            *guard.borrow_mut() = observe_band(&ids, ACTIVE_BAND, move |i| {
+                if *active.peek() != i {
+                    active.set(i);
+                }
+            });
         });
     }
 
@@ -123,17 +58,5 @@ pub fn ChapterRail() -> Element {
                 }
             })}
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::chapter_label;
-
-    #[test]
-    fn labels_the_hero_00_and_the_rest_with_roman_numerals() {
-        assert_eq!(chapter_label("identity"), "00");
-        assert_eq!(chapter_label("about"), "i");
-        assert_eq!(chapter_label("contact"), "v");
     }
 }
