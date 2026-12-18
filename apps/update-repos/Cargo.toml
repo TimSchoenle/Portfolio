@@ -16,6 +16,8 @@ serde.workspace = true
 serde_json.workspace = true
 time.workspace = true
 ureq.workspace = true
+# Selects `ring` as the TLS crypto provider for ureq.
+rustls.workspace = true
 
 [lints]
 workspace = true
