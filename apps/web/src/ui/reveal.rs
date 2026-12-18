@@ -10,6 +10,7 @@ use dioxus::prelude::*;
 
 /// Where a [`Reveal`] block is in its entrance.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(not(feature = "web"), allow(dead_code))]
 enum RevealPhase {
     /// Fully visible with no animation: the server render, the first client render, blocks on
     /// screen at mount, and everything under reduced motion.
