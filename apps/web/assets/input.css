@@ -437,9 +437,9 @@ a, button, summary { touch-action: manipulation; -webkit-tap-highlight-color: tr
 }
 .slider-btn:disabled { opacity: 0.3; cursor: not-allowed; }
 .slider-dots { display: flex; align-items: center; gap: 8px; }
-.slider-dot { width: 8px; height: 8px; padding: 0; border: none; border-radius: 50%; background: var(--line-strong); cursor: pointer; transition: background 0.15s ease, transform 0.15s ease; }
-.slider-dot:hover { background: var(--muted); }
-.slider-dot.active { background: var(--accent); transform: scale(1.25); }
+.slider-dot { width: 8px; height: 8px; padding: 0; border: none; border-radius: 50%; background: var(--muted); opacity: 0.75; cursor: pointer; transition: background 0.15s ease, transform 0.15s ease, opacity 0.15s ease; }
+.slider-dot:hover { background: var(--fg); opacity: 1; }
+.slider-dot.active { background: var(--accent); opacity: 1; transform: scale(1.25); }
 
 .view-all-wrap { text-align: center; margin-top: 32px; padding-top: 32px; border-top: 1px solid var(--line); }
 .view-all-link { display: inline-block; padding: 10px 20px; border: 1px solid var(--accent); border-radius: 3px; transition: background 0.15s ease; }
