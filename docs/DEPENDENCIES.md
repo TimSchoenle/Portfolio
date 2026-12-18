@@ -107,8 +107,10 @@ trust store `scratch` does not have.
 
 `ureq` costs nothing. It is already in the graph for `portfolio-update-repos`. Since 3.6 its
 `rustls` feature, which is also a default feature, means `aws-lc-rs`, so the workspace turns default
-features off and takes `rustls-no-provider` with `rustls-webpki-roots`, and `sentry` takes
-`rustls-no-provider` too. A direct `rustls` dependency with only the `ring` feature, in
+features off and takes `rustls-no-provider` with `rustls-webpki-roots`. `sentry` takes no TLS
+feature, because both its `rustls` and `rustls-no-provider` features enable `ureq/rustls`, which is
+`aws-lc-rs`, and its transport gets TLS from those `ureq` features by feature unification.
+A direct `rustls` dependency with only the `ring` feature, in
 `portfolio-update-repos` and the `server` feature of `portfolio-web`, makes `ring` the single provider
 rustls selects. That is `ring` with bundled `webpki-roots`, the stack the runtime image is built for.
 `Cargo.lock` must hold no `aws-lc-rs` or `aws-lc-sys`. It is a
