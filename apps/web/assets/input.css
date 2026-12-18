@@ -373,7 +373,7 @@ a, button, summary { touch-action: manipulation; -webkit-tap-highlight-color: tr
 
 .stack-list { display: flex; flex-direction: column; gap: 22px; }
 .stack-cat { transition: opacity 0.2s ease; cursor: default; }
-.stack-cat.dim { opacity: 0.3; }
+.stack-cat.dim { opacity: 0.6; }
 .stack-cat-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
 .stack-cat-rule { flex: 1; height: 1px; background: var(--line-strong); }
 
