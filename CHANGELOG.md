@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.3](https://github.com/TimSchoenle/Portfolio/compare/v3.3.2...v3.3.3) (2026-12-18)
+
+
+### Bug Fixes
+
+* **update-repos:** install rustls ring crypto provider ([#1472](https://github.com/TimSchoenle/Portfolio/issues/1472)) ([dbfb7fd](https://github.com/TimSchoenle/Portfolio/commit/dbfb7fd7fde02a17d1bac182cdec206c2652f652))
+
 ## [3.3.2](https://github.com/TimSchoenle/Portfolio/compare/v3.3.1...v3.3.2) (2026-12-18)
 
 
