@@ -132,7 +132,11 @@ gloo-timers = { version = "0.4.0", features = ["futures"] }
 
 # A blocking client is enough for `portfolio-update-repos`'s one-shot fetch, and it is also
 # Sentry's transport.
-ureq = { version = "3", features = ["json"] }
+# ureq 3.6 made `rustls` mean `aws-lc-rs`, so the provider-less feature is used with `ring` below.
+ureq = { version = "3", default-features = false, features = ["json", "gzip", "rustls-no-provider", "rustls-webpki-roots"] }
+
+# Only here to select `ring` as the one crypto provider that ureq and sentry pick up.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -164,7 +168,7 @@ sentry = { version = "0.49", default-features = false, features = [
     "debug-images",
     "panic",
     "ureq",
-    "rustls",
+    "rustls-no-provider",
     "tracing",
     "tower-axum-matched-path",
 ] }

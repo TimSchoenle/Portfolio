@@ -105,8 +105,13 @@ at build time in CI. `reqwest` with `rustls` is the wrong replacement too. `sent
 musl and built for bit-reproducibility, plus `rustls-platform-verifier`, which looks for an OS
 trust store `scratch` does not have.
 
-`ureq` costs nothing. It is already in the graph for `portfolio-update-repos`, and its `rustls`
-feature is `ring` with bundled `webpki-roots`, the stack the runtime image is built for. It is a
+`ureq` costs nothing. It is already in the graph for `portfolio-update-repos`. Since 3.6 its
+`rustls` feature, which is also a default feature, means `aws-lc-rs`, so the workspace turns default
+features off and takes `rustls-no-provider` with `rustls-webpki-roots`, and `sentry` takes
+`rustls-no-provider` too. A direct `rustls` dependency with only the `ring` feature, in
+`portfolio-update-repos` and the `server` feature of `portfolio-web`, makes `ring` the single provider
+rustls selects. That is `ring` with bundled `webpki-roots`, the stack the runtime image is built for.
+`Cargo.lock` must hold no `aws-lc-rs` or `aws-lc-sys`. It is a
 blocking client, which is fine because the SDK sends from its own background thread and never on a
 request path.
 

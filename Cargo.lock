@@ -4015,6 +4015,7 @@ version = "3.3.1"
 dependencies = [
  "portfolio-config",
  "portfolio-data",
+ "rustls",
  "secrecy",
  "serde",
  "serde_json",
@@ -4036,6 +4037,7 @@ dependencies = [
  "portfolio-config",
  "portfolio-data",
  "portfolio-server",
+ "rustls",
  "secrecy",
  "sentry",
  "serde",
@@ -4227,7 +4229,6 @@ version = "0.11.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0e750cca55fe4f0439a15d0bb529da9651e79993e8e72c61a899a36d462befbe"
 dependencies = [
- "aws-lc-rs",
  "bytes",
  "getrandom 0.4.3",
  "lru-slab",
@@ -4534,7 +4535,6 @@ dependencies = [
  "log",
  "percent-encoding",
  "pin-project-lite",
- "quinn",
  "rustls",
  "rustls-pki-types",
  "rustls-platform-verifier",
