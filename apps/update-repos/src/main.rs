@@ -57,6 +57,9 @@ use crate::error::UpdateReposError;
 const DEFAULT_OUTPUT: &str = "apps/web/repos.json";
 
 fn main() -> ExitCode {
+    // ureq is built with `rustls-no-provider`, so the process-wide provider must be installed.
+    #[allow(deprecated)]
+    let _ = rustls::crypto::ring::default_provider().install_default();
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
