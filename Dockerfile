@@ -18,7 +18,7 @@ ARG CARGO_CHEF_VERSION=0.1.78
 # ── shared build tools ────────────────────────────────────────────────────────
 # Every build stage runs natively on $BUILDPLATFORM and cross-compiles the SSR server to
 # $TARGETPLATFORM. Only the server binary is architecture-dependent.
-FROM --platform=$BUILDPLATFORM rust:1.100-slim@sha256:996ea1f6b13cbc7c6af06cca5e109a178aadc9717bfcd58ca64240f9bbc15e7c AS tools
+FROM --platform=$BUILDPLATFORM rust:1.100-slim@sha256:ad7ede69a91f2774ba938f9beeb7971568f056854f269b7be7b27cfb4d72062e AS tools
 
 ARG DIOXUS_CLI_VERSION
 ARG CARGO_ABOUT_VERSION
