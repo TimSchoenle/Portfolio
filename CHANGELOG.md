@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.3.4](https://github.com/TimSchoenle/Portfolio/compare/v3.3.3...v3.3.4) (2026-12-30)
+
+
+### Dependencies
+
+* **deps:** update internal dependencies to v0.5.2 ([#1485](https://github.com/TimSchoenle/Portfolio/issues/1485)) ([3f22122](https://github.com/TimSchoenle/Portfolio/commit/3f2212254be6aa765e84582502fe368f9a4fc143))
+* **deps:** update rust crate jsonschema to 0.67 ([#1478](https://github.com/TimSchoenle/Portfolio/issues/1478)) ([974ee29](https://github.com/TimSchoenle/Portfolio/commit/974ee2912b79f276b63c9790f93b84d1e69e86a0))
+* **deps:** update rust crate terrace-config to v0.20.2 ([#1483](https://github.com/TimSchoenle/Portfolio/issues/1483)) ([b20a5bb](https://github.com/TimSchoenle/Portfolio/commit/b20a5bb03659f64b9dd9d94760256e6fcf335213))
+* **deps:** update rust crate tokio to v1.55.0 ([#1479](https://github.com/TimSchoenle/Portfolio/issues/1479)) ([2a66a0f](https://github.com/TimSchoenle/Portfolio/commit/2a66a0fad0f6e4ce1e6edb1ed371681e03acf8e3))
+* **deps:** update rust crate ureq to v3.6.1 ([#1488](https://github.com/TimSchoenle/Portfolio/issues/1488)) ([2ccc95f](https://github.com/TimSchoenle/Portfolio/commit/2ccc95f3bec365581f16cea17f06addc693bf904))
+* **deps:** update rust toolchain (minor) ([#1482](https://github.com/TimSchoenle/Portfolio/issues/1482)) ([5345415](https://github.com/TimSchoenle/Portfolio/commit/53454152754a1ec05a46ef3aafc9e362008ab3cf))
+
 ## [3.3.3](https://github.com/TimSchoenle/Portfolio/compare/v3.3.2...v3.3.3) (2026-12-18)
 
 
