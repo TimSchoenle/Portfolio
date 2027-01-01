@@ -8,8 +8,8 @@
     "vendor:fonts": "node scripts/vendor-fonts.mjs"
   },
   "devDependencies": {
-    "@fontsource/jetbrains-mono": "5.3.1",
-    "@fontsource/space-grotesk": "5.3.1",
+    "@fontsource/jetbrains-mono": "6.0.1",
+    "@fontsource/space-grotesk": "6.0.1",
     "@tailwindcss/cli": "4.3.5",
     "tailwindcss": "4.3.5"
   }
