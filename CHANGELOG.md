@@ -1,5 +1,15 @@
 # Changelog
 
+## [3.3.5](https://github.com/TimSchoenle/Portfolio/compare/v3.3.4...v3.3.5) (2027-01-02)
+
+
+### Dependencies
+
+* **deps:** update fontsource monorepo to v6 ([#1486](https://github.com/TimSchoenle/Portfolio/issues/1486)) ([709e47c](https://github.com/TimSchoenle/Portfolio/commit/709e47c66f5cb964f7e09933724166a9b84b093c))
+* **deps:** update rust crate jsonschema to 0.68 ([#1490](https://github.com/TimSchoenle/Portfolio/issues/1490)) ([c46be4c](https://github.com/TimSchoenle/Portfolio/commit/c46be4ca0f6a9ea163678405199f31b718c555a7))
+* **deps:** update rust crate terrace-config to v0.20.3 ([#1493](https://github.com/TimSchoenle/Portfolio/issues/1493)) ([fff5714](https://github.com/TimSchoenle/Portfolio/commit/fff5714241eb226f4120526e5e4f4a7b10a4c18a))
+* **deps:** update rust crate tokio to v1.55.1 ([#1489](https://github.com/TimSchoenle/Portfolio/issues/1489)) ([396319e](https://github.com/TimSchoenle/Portfolio/commit/396319e1850a75a281911408c22dd3b955190b86))
+
 ## [3.3.4](https://github.com/TimSchoenle/Portfolio/compare/v3.3.3...v3.3.4) (2026-12-30)
 
 
