@@ -83,6 +83,11 @@ jobs:
   # `package.json` produces no commit.
   generate-npm-lock-file:
     name: Sync package-lock.json with package.json
+    # Skipped on the release App's release-please pull requests: `package.json` does not change.
+    if: >-
+      !(startsWith(github.head_ref, 'release-please--')
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.id == 248313786)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -299,6 +304,11 @@ jobs:
   # token, and only a patch handed on.
   fmt:
     name: Rust Format
+    # Skipped on the release App's release-please pull requests: they change no Rust source.
+    if: >-
+      !(startsWith(github.head_ref, 'release-please--')
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.id == 248313786)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -334,6 +344,11 @@ jobs:
   # is never written here: it fails cargo-deny for a person to decide.
   cargo-deny-skips:
     name: cargo-deny skip list
+    # Skipped on the release App's release-please pull requests: they move no dependency.
+    if: >-
+      !(startsWith(github.head_ref, 'release-please--')
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.id == 248313786)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
