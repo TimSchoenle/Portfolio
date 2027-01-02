@@ -3997,7 +3997,7 @@ dependencies = [
 
 [[package]]
 name = "portfolio-config"
-version = "3.3.4"
+version = "3.3.5"
 dependencies = [
  "jsonschema",
  "portfolio-data",
@@ -4010,7 +4010,7 @@ dependencies = [
 
 [[package]]
 name = "portfolio-data"
-version = "3.3.4"
+version = "3.3.5"
 dependencies = [
  "schemars",
  "serde",
@@ -4023,7 +4023,7 @@ version = "3.3.5"
 
 [[package]]
 name = "portfolio-resume"
-version = "3.3.4"
+version = "3.3.5"
 dependencies = [
  "portfolio-data",
  "qrcode",
@@ -4038,7 +4038,7 @@ dependencies = [
 
 [[package]]
 name = "portfolio-server"
-version = "3.3.4"
+version = "3.3.5"
 dependencies = [
  "axum",
  "csp-shell",
@@ -4056,7 +4056,7 @@ dependencies = [
 
 [[package]]
 name = "portfolio-update-repos"
-version = "3.3.4"
+version = "3.3.5"
 dependencies = [
  "portfolio-config",
  "portfolio-data",
@@ -4070,7 +4070,7 @@ dependencies = [
 
 [[package]]
 name = "portfolio-web"
-version = "3.3.4"
+version = "3.3.5"
 dependencies = [
  "axum",
  "dioxus",
